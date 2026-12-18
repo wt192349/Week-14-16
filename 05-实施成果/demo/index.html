@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassFlow 增量优化 · 模块演示页</title>
+<style>
+  :root { --line:#e5e6eb; --text:#1d2129; --sub:#4e5969; --bad:#fff1f0; --warn:#fffbe6; --ok:#f6ffed; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--text); background:#f7f8fa; }
+  header { padding:20px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  h1 { margin:0 0 6px; font-size:18px; }
+  header p { margin:0; color:var(--sub); font-size:13px; }
+  main { max-width:1000px; margin:0 auto; padding:20px 24px 60px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:18px; }
+  h2 { margin:0 0 4px; font-size:15px; }
+  .kv { color:var(--sub); font-size:13px; margin:0 0 12px; }
+  textarea { width:100%; height:150px; font:13px/1.6 Consolas,monospace; padding:8px; border:1px solid var(--line); border-radius:6px; }
+  button { font:13px inherit; padding:6px 14px; border:1px solid #165dff; background:#165dff; color:#fff; border-radius:6px; cursor:pointer; }
+  button.ghost { background:#fff; color:#165dff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .bar { display:flex; gap:8px; align-items:center; margin:10px 0; flex-wrap:wrap; }
+  .summary { padding:6px 10px; border-radius:4px; font-size:13px; }
+  .summary.warn { background:var(--warn); border:1px solid #ffe58f; }
+  .summary.ok { background:var(--ok); border:1px solid #b7eb8f; }
+  table { border-collapse:collapse; width:100%; font-size:13px; margin-top:10px; }
+  th,td { border:1px solid var(--line); padding:5px 8px; text-align:left; }
+  th { background:#fafafa; font-weight:600; }
+  tr.row-bad { background:var(--bad); }
+  tr.row-dup { box-shadow: inset 3px 0 0 #d4380d; }
+  td.major-empty { color:#8c8c8c; font-style:italic; }
+  .stat-card h4 { margin:10px 0 2px; font-size:14px; }
+  .stat-meta { color:var(--sub); font-size:12px; margin:0 0 6px; }
+  .files { font:12px/1.7 Consolas,monospace; background:#fafafa; border:1px solid var(--line); border-radius:6px; padding:10px; white-space:pre-wrap; }
+  .hint { color:var(--sub); font-size:12px; margin-top:8px; }
+  code { background:#f2f3f5; padding:1px 5px; border-radius:3px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ClassFlow 增量优化 · 模块演示页</h1>
+  <p>加载 <code>src/roster.js</code> / <code>stats.js</code> / <code>archive.js</code> 三个模块，不联网、无构建。用浏览器直接打开本文件即可运行。</p>
+</header>
+
+<main>
+  <section>
+    <h2>A1 名单导入健壮性</h2>
+    <p class="kv">规则：8–12 位数字为合法学号；重复学号两行都标红；专业为空填「未填写」并标注；末尾给「成功 N 行 / 跳过 M 行」。</p>
+    <textarea id="roster-input"></textarea>
+    <div class="bar">
+      <button id="btn-validate">校验名单</button>
+      <button class="ghost" id="btn-reset">载入脏数据样例</button>
+      <span id="roster-summary" class="summary"></span>
+    </div>
+    <table>
+      <thead><tr><th>行号</th><th>学号</th><th>姓名</th><th>专业</th><th>判定</th></tr></thead>
+      <tbody id="roster-tbody"><tr><td colspan="5" class="major-empty">点击「校验名单」后显示结果</td></tr></tbody>
+    </table>
+    <p class="hint">悬停问题行看行号与提示；重复行左侧有红色竖条。</p>
+  </section>
+
+  <section>
+    <h2>A4 答题统计增强</h2>
+    <p class="kv">每题各选项人数与占比、正确率；无作答显示空状态；支持导出 CSV（带 BOM，Excel 不乱码）。</p>
+    <div class="bar">
+      <button id="btn-stats">计算统计</button>
+      <button class="ghost" id="btn-csv" disabled>导出 CSV</button>
+      <span class="summary ok" id="stats-tip">样例：Q101 四人作答，Q102 无人作答</span>
+    </div>
+    <div id="stats-panel"></div>
+  </section>
+
+  <section>
+    <h2>A5 课堂数据入仓 + 可复现点名</h2>
+    <p class="kv">生成 6 个文本文件（roster.json / attendance.csv / danmaku.jsonl / questions.json / answers.csv / meta.json），提交前做 1 MB 体积预检；点名种子由「课堂码 + 10 分钟时间片」决定，同一时间片重放结果一致。</p>
+    <div class="bar">
+      <button id="btn-archive">生成归档文件</button>
+      <button class="ghost" id="btn-draw">随机点名 3 人</button>
+      <span class="summary ok" id="archive-tip"></span>
+    </div>
+    <div class="files" id="archive-out">尚未生成</div>
+    <div class="files" id="draw-out" style="margin-top:10px">尚未点名</div>
+  </section>
+</main>
+
+<script src="../src/roster.js"></script>
+<script src="../src/stats.js"></script>
+<script src="../src/archive.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  if (!window.CFRoster || !window.CFStats || !window.CFArchive) {
+    document.body.insertAdjacentHTML('afterbegin',
+      '<p style="padding:16px;background:#fff1f0;color:#a8071a">模块未加载：请确认 ../src/ 下三个 js 与本文件同级。</p>');
+    return;
+  }
+
+  var R = window.CFRoster, S = window.CFStats, A = window.CFArchive;
+  var byId = function (id) { return document.getElementById(id); };
+
+  var DIRTY = [
+    '学号,姓名,专业',
+    '2504408016,王涛,档案学',
+    '2504408017,李雷,',
+    '2504408016,王涛,档案学',
+    '1234,坏数据,档案学',
+    '2504408019,韩梅梅,图情',
+    '2504408022,赵敏,图书馆学',
+    '2504408022,赵敏,图书馆学',
+    '2504408099991,超长学号,档案学'
+  ].join('\n');
+
+  // ── A1 ────────────────────────────────────────────────
+  var lastParse = null;
+
+  function renderRoster() {
+    var text = byId('roster-input').value;
+    lastParse = R.validate(text);
+    byId('roster-summary').textContent = lastParse.summaryText;
+    byId('roster-summary').className = 'summary ' + (lastParse.summary.skipped > 0 ? 'warn' : 'ok');
+    byId('roster-tbody').innerHTML = R.renderPreviewRows(lastParse);
+  }
+
+  byId('roster-input').value = DIRTY;
+  byId('btn-validate').addEventListener('click', renderRoster);
+  byId('btn-reset').addEventListener('click', function () {
+    byId('roster-input').value = DIRTY;
+    renderRoster();
+  });
+
+  // ── A4 ────────────────────────────────────────────────
+  var questions = [
+    { id: '101', stem: '档案鉴定的首要原则是？', answer: 'B',
+      options: ['来源原则', '价值原则', '全宗原则', '便利原则'] },
+    { id: '102', stem: '电子文件归档的时机是？', answer: 'A',
+      options: ['形成时归档', '年底集中归档', '移交时归档', '随时归档'] }
+  ];
+
+  var answers = [
+    { question_id: '101', student_id: '2504408016', choice: 'B' },
+    { question_id: '101', student_id: '2504408017', choice: 'B' },
+    { question_id: '101', student_id: '2504408019', choice: 'C' },
+    { question_id: '101', student_id: '2504408022', choice: 'A' }
+  ];
+
+  var lastStats = [];
+
+  byId('btn-stats').addEventListener('click', function () {
+    lastStats = questions.map(function (q) { return S.buildStats(q, answers); });
+    byId('stats-panel').innerHTML = S.renderStatsHtml(lastStats);
+    byId('btn-csv').disabled = lastStats.every(S.isEmpty);
+    byId('stats-tip').textContent = '已计算 ' + lastStats.length + ' 题，其中空作答 ' +
+      lastStats.filter(S.isEmpty).length + ' 题';
+  });
+
+  byId('btn-csv').addEventListener('click', function () {
+    if (!lastStats.length) return;
+    var csv = S.toCsv(lastStats);
+    var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'stats-demo-' + Date.now() + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  // ── A5 ────────────────────────────────────────────────
+  var students = [
+    { student_id: '2504408016', name: '王涛', major: '档案学' },
+    { student_id: '2504408017', name: '李雷', major: '未填写' },
+    { student_id: '2504408019', name: '韩梅梅', major: '图情' },
+    { student_id: '2504408022', name: '赵敏', major: '图书馆学' },
+    { student_id: '2504408025', name: '孙悦', major: '档案学' }
+  ];
+
+  var attendance = [
+    { student_id: '2504408017', status: '迟到', note: '第 8 分钟到', updated_at: '2026-12-18T11:08:00+08:00' },
+    { student_id: '2504408022', status: '请假', note: '', updated_at: '2026-12-18T10:55:00+08:00' }
+  ];
+
+  var danmaku = [
+    { id: 1, student_id: '2504408016', content: '老师，全宗和系列的区别再讲一下', hidden: false, created_at: '2026-12-18T11:02:10+08:00' },
+    { id: 2, student_id: '2504408019', content: '刚刚那题我选了 C', hidden: true, created_at: '2026-12-18T11:05:33+08:00' }
+  ];
+
+  byId('btn-archive').addEventListener('click', function () {
+    var built = A.buildArchiveFiles({
+      classroomId: 'CF-20261218',
+      students: students,
+      attendance: attendance,
+      danmaku: danmaku,
+      questions: questions,
+      answers: answers,
+      drawSeed: window.__lastSeed || null
+    });
+    var pre = A.precheckSize(built.files);
+    var lines = Object.keys(built.files).map(function (p) {
+      return p + '  ' + A.byteSize(built.files[p]) + ' B';
+    });
+    byId('archive-out').textContent = lines.join('\n')
+      + '\n\nmeta.json: ' + built.files[built.paths.meta].replace(/\n/g, '\n')
+      + '\n体积预检：' + (pre.ok ? '通过（上限 ' + pre.limit + ' B）' : '拒发：' + JSON.stringify(pre.oversize));
+    byId('archive-tip').textContent = pre.ok ? '预检通过' : '预检未通过';
+    byId('archive-tip').className = 'summary ' + (pre.ok ? 'ok' : 'warn');
+  });
+
+  byId('btn-draw').addEventListener('click', function () {
+    var now = new Date();
+    var slice = A.timeSlice(now, 10);
+    var r = A.drawNames(students, 3, 'CF-20261218', slice);
+    window.__lastSeed = r.seed;
+    byId('archive-tip').textContent = '时间片 ' + r.slice + ' · 种子 ' + r.seed;
+    byId('archive-tip').className = 'summary ok';
+    byId('draw-out').textContent = '抽中：' + r.names.map(function (s) {
+      return (s.name || '') + '(' + (s.student_id || '').slice(-4) + ')';
+    }).join('、')      + '\n候选 ' + r.participants + ' 人 · seed=' + r.seed + ' · slice=' + r.slice
+      + '\n\n同一时间片内重复点击，名单不会变；换时间片才换人。';
+  });
+
+  renderRoster();
+
+  // 自动演示：地址后加 ?auto=1 时依次触发三个模块，便于截图存档
+  if (/[?&]auto=1/.test(location.search)) {
+    byId('btn-stats').click();
+    byId('btn-draw').click();
+    byId('btn-archive').click();
+  }
+})();
+</script>
+</body>
+</html>
