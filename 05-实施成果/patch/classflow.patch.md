@@ -121,10 +121,10 @@ function checkTeacherCode(code){
 **先说一处必须先做的改造**：基线的 `getOnlineSha(token)` 与 `putOnline(token, text, sha)` 都不接受路径，目标文件固定为 `REPO_FILE = "选课名单.json"`，仓库固定为代码里写死的 `DSDH-Python/ISAD`，分支固定 `GH_BRANCH = "main"`（`classflow.js` L12、L16、L379、L389、L408）。要归档六个文件，必须新增一个带路径参数的提交函数，并把仓库/分支改成配置项：
 
 ```js
-// 改动点 A · 顶部常量：从写死生产仓库改为本人仓库 + dev 分支
+// 改动点 A · 顶部常量：从写死课程组生产仓库改为本人仓库 main（已于 2026-12-18 落地）
 var REPO_OWNER = "wt192349";          // 本人的账号，不是课程组账号
-var REPO_NAME  = "isad-classflow-2504408016";
-var GH_BRANCH  = "dev";               // main 保持发放版原样，绝不直推
+var REPO_NAME  = "Week-14-16";
+var GH_BRANCH  = "main";              // 个人仓库，Issue + commit 即留痕
 var REPO_FILE  = "选课名单.json";      // 名单沿用原文件，归档走 data/ 目录
 
 // 改动点 B · 新增带路径的提交函数（原 putOnline 不加路径参数，保持不动以免影响名单功能）
@@ -203,7 +203,7 @@ function drawRandomNames(count) {
 
 | 改了什么 | 怎么退回 |
 | --- | --- |
-| 4 处函数体替换（`parseRosterText` / `renderPreview` / `showStats` / `checkTeacherCode`） | `git revert <commit>`，或从 `dev` 分支的上一 tag 取原函数体覆盖 |
+| 4 处函数体替换（`parseRosterText` / `renderPreview` / `showStats` / `checkTeacherCode`） | `git revert <commit>`，或从上一个 tag 取原函数体覆盖 |
 | 2 处新增（`exportScoreCsv` / `archiveBatch`+`drawRandomNames`+`putOnlineTo`） | 删除新增函数与其按钮绑定即可，原功能不受影响 |
 | 顶部常量（`REPO_OWNER/REPO_NAME/GH_BRANCH`） | 改回 `"DSDH-Python/ISAD"` / `"main"`，但**这只在你有权写该仓库时才算可回滚** |
 | 三个 `src/*.js` | 删除 `<script>` 引用即可，不影响原功能（新模块不被调用等于不存在） |

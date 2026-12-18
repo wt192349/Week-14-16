@@ -17,7 +17,8 @@
 │   ├── stats.js              # A4：统计计算、CSV 导出、空状态渲染（纯函数，UMD）
 │   └── archive.js            # A5：归档文件构建、伪名化、体积预检、可复现点名
 ├── tests/
-│   └── run-all.cjs           # 零依赖自测脚本：48 项断言
+│   ├── run-all.cjs           # 零依赖自测脚本：48 项断言
+│   └── merge-smoke.cjs       # 合并后主文件的运行级自检：6 项断言（vm 合成 DOM）
 └── patch/
     └── classflow.patch.md    # 与现有 classflow.js / classflow-cloud.js 的接入补丁说明
 ```
@@ -118,6 +119,15 @@
 结果：通过 48 项，失败 0 项
 全部通过 ✓
 ```
+
+合并后主文件的运行级自检（在仓库根目录跑，验证 18 处改动真的生效而不是只过了语法）：
+
+```
+> node 05-实施成果/tests/merge-smoke.cjs
+通过 6 项 / 失败 0 项
+```
+
+其中包含「成功 4 行 / 跳过 4 行、问题行 4、5、8、9」与「无令牌时 archiveBatch 返回 no-token」。
 
 完整输出已归档为 `tests/last-run.txt`。这个脚本不联网、不依赖第三方包，判卷人可直接 `node tests/run-all.cjs` 复跑——同时满足任务书 §4.6「自动化测试脚本 +3」的认定标准。
 
