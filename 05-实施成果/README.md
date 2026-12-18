@@ -18,7 +18,8 @@
 │   └── archive.js            # A5：归档文件构建、伪名化、体积预检、可复现点名
 ├── tests/
 │   ├── run-all.cjs           # 零依赖自测脚本：48 项断言
-│   └── merge-smoke.cjs       # 合并后主文件的运行级自检：6 项断言（vm 合成 DOM）
+│   ├── merge-smoke.cjs       # 合并后主文件的运行级自检：6 项断言（vm 合成 DOM）
+│   └── fixtures/roster-class.txt  # 75 人班级名单样本（去姓名）
 └── patch/
     └── classflow.patch.md    # 与现有 classflow.js / classflow-cloud.js 的接入补丁说明
 ```
@@ -128,6 +129,8 @@
 ```
 
 其中包含「成功 4 行 / 跳过 4 行、问题行 4、5、8、9」与「无令牌时 archiveBatch 返回 no-token」。
+
+A1 面板还有「载入班级名单（75 人）」按钮：载入 `tests/fixtures/roster-class.txt` 的同一份数据，点「校验名单」应得「成功 75 行 / 跳过 0 行」。地址后加 `?class=1` 可直接打开该状态。
 
 完整输出已归档为 `tests/last-run.txt`。这个脚本不联网、不依赖第三方包，判卷人可直接 `node tests/run-all.cjs` 复跑——同时满足任务书 §4.6「自动化测试脚本 +3」的认定标准。
 
