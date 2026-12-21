@@ -29,10 +29,24 @@ function Stop-Port([int]$port) {
   }
 }
 
-if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  Write-Host "未检测到 Node.js，请先安装 Node 18 或更高版本：https://nodejs.org" -ForegroundColor Red
+# 找 node：优先 PATH；找不到再探常见安装位置
+# （资源管理器可能在 PATH 生效前就启动了，双击场景下 PATH 可能是旧的）
+$nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
+if (-not $nodeExe) {
+  $cands = @(
+    (Join-Path $env:LOCALAPPDATA "Programs\nodejs\node.exe"),
+    "C:\Program Files\nodejs\node.exe",
+    "C:\Program Files (x86)\nodejs\node.exe"
+  )
+  $cands += Get-ChildItem (Join-Path $env:LOCALAPPDATA "Doubao\User Data\sandbox_runtime\bases") -Directory -ErrorAction SilentlyContinue |
+             ForEach-Object { Join-Path $_.FullName "node\node.exe" }
+  foreach ($c in $cands) { if ($c -and (Test-Path $c)) { $nodeExe = $c; break } }
+}
+if (-not $nodeExe) {
+  Write-Host "未检测到 Node.js。请到 https://nodejs.org 安装 LTS 版，或把 node.exe 放到 %LOCALAPPDATA%\Programs\nodejs\" -ForegroundColor Red
   exit 1
 }
+Write-Host ("  [OK] node " + (& $nodeExe -v) + "  ->  " + $nodeExe)
 
 if ($Stop) {
   Write-Host "正在停止 ClassFlow 服务……"
@@ -47,7 +61,7 @@ Write-Host "ClassFlow 启动中……"
 if (Test-Port 8787) {
   Write-Host "  [--] 8787 已在运行，跳过（课堂互动原型）"
 } else {
-  Start-Process -FilePath "node" -ArgumentList "server.js" -WorkingDirectory $liveDir -WindowStyle Hidden `
+  Start-Process -FilePath $nodeExe -ArgumentList "server.js" -WorkingDirectory $liveDir -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $liveDir "run.out.log") -RedirectStandardError (Join-Path $liveDir "run.err.log")
   Write-Host "  [OK] 已启动 8787（课堂互动原型）"
 }
@@ -55,7 +69,7 @@ if (Test-Port 8787) {
 if (Test-Port 8788) {
   Write-Host "  [--] 8788 已在运行，跳过（教材嵌入）"
 } else {
-  Start-Process -FilePath "node" -ArgumentList "dev-server.js" -WorkingDirectory $embedDir -WindowStyle Hidden `
+  Start-Process -FilePath $nodeExe -ArgumentList "dev-server.js" -WorkingDirectory $embedDir -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $embedDir "srv.out.log") -RedirectStandardError (Join-Path $embedDir "srv.err.log")
   Write-Host "  [OK] 已启动 8788（教材嵌入）"
 }
