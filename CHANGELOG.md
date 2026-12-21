@@ -13,8 +13,12 @@
   - 验证命令：`node 05-实施成果/live/test-v2.cjs`
   - 验证结果：通过 48 项 / 失败 0 项（原始输出 `evidence/live-v2-check.txt`）
 - `05-实施成果/live/index.html`（重写，596 行）：口令闸门、名单导入面板、点名卡片、风险与重置面板、在场时长列
-- `05-实施成果/live/test-v2.cjs`（211 行，44 断言）：自动在 8799 起临时进程（口令走环境变量、不读 `teacher-code.txt`），按真实调用顺序打接口，跑完自动关
+- `05-实施成果/live/test-v2.cjs`（223 行，48 断言）：自动在 8799 起临时进程（口令走环境变量、不读 `teacher-code.txt`），按真实调用顺序打接口，跑完自动关
 - `05-实施成果/live/seed-demo.cjs`（104 行）：一键灌 5 人名单 / 4 人签到 / 2 次冒名 / 1 题 3 答 / 2 条弹幕 / 1 人离场 / 1 次点名，打印带 `token` 的教师端地址
+- `99-一键入口/`（仓库最底部）：`一键入口.cmd` + `entry.ps1` 生成 `教师端.url`（带令牌免输口令）、`学生端.url`、`口令.txt`；服务没起会先起 8787，口令按 `-Code` → `TEACHER_CODE` → `live/teacher-code.txt` 顺序查找，三条都不通则提示手输
+  - 改动原因：上课时要记端口、翻口令文件、手动拼 `?role=teacher`，现场容易慌
+  - 验证命令：`powershell -ExecutionPolicy Bypass -File 99-一键入口/entry.ps1 -Code 971577`
+  - 验证结果：生成 `教师端.url`（113 B）、`学生端.url`（74 B）、`口令.txt`（493 B）；用该 token 请求 `/api/state?role=teacher` 返回真实名单，确认直达有效
 - `05-实施成果/embed/config.json`（63 行）+ `embed/build-embed.cjs`（167 行，`--list/--check/--chapter`）：章节与题目配置化，生成 `embed/generated/inject-<id>.html`（ch05 3,506 B、ch03 3,497 B）
   - 改动原因：换一章要手改注入片段里的题干与答案，容易和演示页、文档三处不一致
   - 验证命令：`node 05-实施成果/embed/build-embed.cjs`

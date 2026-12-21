@@ -14,3 +14,7 @@
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 一键入口生成物（含教师口令与令牌，绝不上传）
+99-一键入口/*.url
+99-一键入口/口令.txt
