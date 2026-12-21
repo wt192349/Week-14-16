@@ -3,6 +3,21 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号沿用课程项目的阶段划分。
 每条记录四项：改动文件 / 改动原因 / 验证命令 / 验证结果。Date 为实际改动日期。
 
+## [0.11.1] - 2026-12-21 —— Node 环境落地与脚本自寻 node
+
+### Added
+- 本机安装 Node v22.23.2：官方 `node-v22.23.2-win-x64.zip` 便携版解压到 `%LOCALAPPDATA%\Programs\nodejs`，该目录追加到用户级 `PATH`（无管理员权限、不改系统级 PATH）
+  - 改动原因：此前脚本能跑只是因为命令行环境里有 agent 沙箱自带的 node；从资源管理器双击 `.cmd` 时该 PATH 不存在，会误报「未检测到 Node.js」
+  - 验证命令：`powershell -NoProfile -Command "$env:Path=[Environment]::GetEnvironmentVariable(\"Path\",\"Machine\"); node -v"`
+  - 验证结果：`C:\Users\ZhuanZ1\AppData\Local\Programs\nodejs\node.exe` → `v22.23.2`，npm `10.9.8`
+
+### Fixed
+- `05-实施成果/start-all.ps1`：`node` 不再只认 PATH——先 `Get-Command node`，取不到则按 `%LOCALAPPDATA%\Programs\nodejs` → `C:\Program Files\nodejs` → `C:\Program Files (x86)\nodejs` → agent 沙箱 runtime 的顺序探测，`Start-Process` 用解析出的绝对路径
+  - 验证结果：把 PATH 剥到只剩机器级（模拟资源管理器旧环境）冷启动，脚本定位 `%LOCALAPPDATA%\Programs\nodejs\node.exe`，8787/8788 均起服务，`/api/state?role=teacher` 与 `/selftest.html` 返回 200
+- `07-部署交付.md` §7.4.0：补「Node 从哪来」与本机安装现状
+
+---
+
 ## [0.11.0] - 2026-12-21 —— 一键启动脚本（降低现场演示门槛）
 
 ### Added
