@@ -1,5 +1,7 @@
 # ClassFlow Live 运行期产物（可随时重建，不入库）
 05-实施成果/live/data/
+# 教师口令（每台机器首次启动生成，绝不能入库）
+05-实施成果/live/teacher-code.txt
 05-实施成果/live/run.out.log
 05-实施成果/live/run.err.log
 05-实施成果/live/shot-*.png

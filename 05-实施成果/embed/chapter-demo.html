@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>第五章 档案鉴定 · 数字教材章节页（仿真）</title>
+<title>数字教材章节页（仿真）· ClassFlow 随堂测</title>
 <style>
   :root { --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --blue:#2563eb; }
   * { box-sizing: border-box; }
@@ -18,6 +18,7 @@
     max-width:820px; margin:0 auto; font-family:"Microsoft YaHei",system-ui,sans-serif; font-size:14px; z-index:5;
   }
   header.bar span { color:var(--muted); }
+  header.bar a { color:var(--blue); text-decoration:none; margin-left:12px; font-size:13px; }
   h1 { font-size: 24px; margin: 0 0 6px; }
   h2 { font-size: 19px; margin: 28px 0 10px; }
   .badge {
@@ -27,7 +28,6 @@
   p { margin: 0 0 14px; text-align: justify; }
   .note { color:var(--muted); font-size:13px; font-family:"Microsoft YaHei",system-ui,sans-serif; }
 
-  /* 浮层容器：桌面右下角卡片，移动端贴底全宽 */
   #cf-quiz-layer {
     position: fixed; right: 24px; bottom: 24px; width: 440px; max-width: calc(100vw - 32px);
     z-index: 50; display: none;
@@ -56,23 +56,15 @@
 </head>
 <body>
 <header class="bar">
-  <strong>html教材 / ch05.html</strong>
-  <span>目录　搜索</span>
+  <strong id="pagePath">html教材 / ch05.html</strong>
+  <span>目录　搜索<span id="chSwitch"></span></span>
 </header>
 
 <main class="wrap">
-  <div class="badge">仿真章节页 · 用于验证教材嵌入，不代表教材原文</div>
-  <h1>第五章　档案鉴定</h1>
-
-  <h2>5.2 档案价值的鉴定标准</h2>
-  <p>档案鉴定是指档案馆（室）按照一定的原则、标准和方法，判定档案的价值，确定其保管期限，并剔除失去保存价值档案的工作。它是档案管理工作中承前启后的关键环节：鉴定结论直接决定哪些档案进入库房长期保存、哪些在期满后销毁，因而既关系到档案资源的完整性，也关系到存储与人力成本。</p>
-  <p>鉴定工作的核心，是判定档案的价值并据以确定保管期限。实际业务中通常从来源、内容、时间、形式等方面综合考察，形成本单位的文书档案保管期限表，把"永久 / 定期 30 年 / 定期 10 年"落到具体条款上，避免逐件凭感觉判断。</p>
-  <p>需要强调的是，鉴定不是一次性动作，而是贯穿档案生命周期的持续过程：到期档案要复查，机构职能变化会带来保管期限表的修订，重大活动与突发事件形成的材料往往需要单独立卷、单独定级。</p>
-
-  <h2>5.3 鉴定工作的组织</h2>
-  <p>鉴定工作一般由档案部门牵头，会同文书、业务部门组成鉴定小组，按"谁形成、谁鉴定、谁负责"的原则分工。销毁档案必须履行审批手续，编制销毁清册并永久保存，做到有据可查。</p>
-
-  <p class="note">— 正文到此。下方按钮是本项目为方向 4（数字教材嵌入）加入的入口，注入脚本见文件末尾 BEGIN/END 之间。</p>
+  <div class="badge" id="badge">仿真章节页 · 用于验证教材嵌入，不代表教材原文</div>
+  <h1 id="chTitle">第五章　档案鉴定</h1>
+  <div id="chBody"></div>
+  <p class="note">— 正文到此。右下角按钮是本项目为方向 4（数字教材嵌入）加入的入口；正文与题目都来自 <code>config.json</code>，换章节只改配置。</p>
 </main>
 
 <button id="cf-quiz-fab" type="button">随堂测</button>
@@ -81,69 +73,112 @@
   <iframe id="cf-quiz-frame" title="随堂测" src="about:blank"></iframe>
 </div>
 
-<!-- ===================== 注入片段 BEGIN（粘到真实章节页 body 末尾即可） ===================== -->
 <script>
 (function () {
   "use strict";
-  // —— 可配置项 ——
-  var QUIZ_SRC = "quiz.html?classroom=8306";   // 组件地址：与章节页同源放在 embed/ 下
-  var QUESTION = {                              // 生产环境应由课堂接口下发，此处内置一题
-    id: "Q7",
-    stem: "档案鉴定工作的核心是（　）。",
-    options: ["判定档案价值、确定保管期限", "编制检索工具", "修复破损档案", "全文数字化扫描"],
-    answer: "A"
+  var qs = new URLSearchParams(location.search);
+  var AUTO = qs.get("auto") === "1";
+  var wantChapter = qs.get("chapter") || "";
+
+  // 兜底配置：file:// 下 fetch 会被拦，页面至少还能显示一章
+  var FALLBACK = {
+    quizSrc: "quiz.html?classroom=CF-20261221",
+    fabText: "随堂测",
+    defaultChapter: "ch05",
+    chapters: [{
+      id: "ch05", title: "第五章　档案鉴定", page: "html教材/ch05.html",
+      demoNote: "仿真章节页 · 用于验证教材嵌入，不代表教材原文",
+      sections: [{ title: "5.2 档案价值的鉴定标准", paragraphs: ["（配置未加载：请在 embed/ 下用 http 打开本页，才能读到 config.json）"] }],
+      quiz: { id: "Q7", stem: "档案鉴定工作的核心是（　）。", options: ["判定档案价值、确定保管期限", "编制检索工具", "修复破损档案", "全文数字化扫描"], answer: "A" }
+    }]
   };
-  var AUTO = new URLSearchParams(location.search).get("auto") === "1";
+
+  var cfg = FALLBACK;
+  var ch = FALLBACK.chapters[0];
 
   var fab = document.getElementById("cf-quiz-fab");
   var layer = document.getElementById("cf-quiz-layer");
   var frame = document.getElementById("cf-quiz-frame");
   var close = document.getElementById("cf-quiz-close");
-  var ready = false, opened = false, submitted = null;
+  var opened = false, submitted = null;
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function paint() {
+    document.getElementById("chTitle").textContent = ch.title;
+    if (ch.page) document.getElementById("pagePath").textContent = ch.page;
+    if (ch.demoNote) document.getElementById("badge").textContent = ch.demoNote;
+    document.getElementById("chBody").innerHTML = (ch.sections || []).map(function (sec) {
+      return "<h2>" + esc(sec.title) + "</h2>" + (sec.paragraphs || []).map(function (p) {
+        return "<p>" + esc(p) + "</p>";
+      }).join("");
+    }).join("");
+    fab.textContent = cfg.fabText || "随堂测";
+    // 章节切换链接：方便现场演示「换一章，题目自动跟着换」
+    var others = (cfg.chapters || []).filter(function (c) { return c.id !== ch.id; });
+    document.getElementById("chSwitch").innerHTML = others.map(function (c) {
+      return '<a href="?chapter=' + encodeURIComponent(c.id) + (AUTO ? "&auto=1" : "") + '">' + esc(c.id) + '</a>';
+    }).join("");
+  }
+
+  function quizUrl() {
+    return cfg.quizSrc + (cfg.quizSrc.indexOf("?") >= 0 ? "&" : "?") + "chapter=" + encodeURIComponent(ch.id);
+  }
 
   function open() {
     layer.classList.add("open");
     fab.style.display = "none";
-    if (!opened) { opened = true; frame.src = QUIZ_SRC; }   // 懒加载：点了才建 iframe
+    if (!opened) { opened = true; frame.src = quizUrl() + (AUTO ? "&auto=1" : ""); }
   }
   function closeLayer() {
     layer.classList.remove("open");
     fab.style.display = "";
   }
-
   fab.addEventListener("click", open);
   close.addEventListener("click", closeLayer);
 
-  // 消息桥：origin 白名单 + source 校验 + type 白名单（对应 D3 §3.5.4、TB-2）
+  // 消息桥：origin 白名单 + source 校验 + type 白名单（D3 §3.5.4、TB-2）
   window.addEventListener("message", function (e) {
     if (e.origin !== location.origin) { return; }
     if (e.source !== frame.contentWindow) { return; }
     var msg = e.data || {};
     var p = msg.payload || {};
 
-    if (msg.type === "cf:quiz_ready") {          // 组件就绪 → 下发题目
-      ready = true;
-      frame.contentWindow.postMessage({ type: "cf:quiz_open", payload: Object.assign({}, QUESTION, AUTO ? { autoChoice: QUESTION.answer } : {}) }, location.origin);
-      return;
-    }
-    if (msg.type === "cf:quiz_submit") {         // 学生提交 → 本地判定并回执
-      if (submitted && submitted === p.choice) { return; }
-      submitted = p.choice;
-      var correct = p.choice === QUESTION.answer;
+    if (msg.type === "cf:quiz_ready") {
       frame.contentWindow.postMessage(
-        { type: "cf:quiz_result", payload: { correct: correct, answer: QUESTION.answer } },
+        { type: "cf:quiz_open", payload: Object.assign({}, ch.quiz, AUTO ? { autoChoice: ch.quiz.answer } : {}) },
         location.origin
       );
-      // 真实环境：此处改为 POST 到课堂接口，回执由服务端返回
+      return;
+    }
+    if (msg.type === "cf:quiz_submit") {
+      if (submitted && submitted === p.choice) { return; }
+      submitted = p.choice;
+      frame.contentWindow.postMessage(
+        { type: "cf:quiz_result", payload: { correct: p.choice === ch.quiz.answer, answer: ch.quiz.answer } },
+        location.origin
+      );
       return;
     }
     if (msg.type === "cf:quiz_closed") { closeLayer(); }
   });
 
-  // 高度自适应：组件内容变化时由父页撑开（此处固定高度，真教材页可改 offsetHeight）
-  if (AUTO) { frame.src = QUIZ_SRC + "&auto=1"; opened = true; setTimeout(open, 60); }
+  // 读配置 → 渲染 → 若 auto=1 直接打开练一遍
+  fetch("config.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (c) {
+    if (!c || !c.chapters || !c.chapters.length) throw new Error("config 结构不对");
+    cfg = c;
+    ch = cfg.chapters.filter(function (x) { return x.id === (wantChapter || cfg.defaultChapter); })[0] || cfg.chapters[0];
+    paint();
+    if (AUTO) { setTimeout(open, 60); }
+  }).catch(function () {
+    paint();
+    if (AUTO) { setTimeout(open, 60); }
+  });
 })();
 </script>
-<!-- ===================== 注入片段 END ===================== -->
 </body>
 </html>

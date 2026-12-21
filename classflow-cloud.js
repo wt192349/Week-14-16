@@ -3,6 +3,13 @@
    依赖：vendor/workbuddy-cloud-sdk.global.js（本地内置，CDN 兜底）
    说明：云端 SDK 不提供实时订阅，采用 2 秒轮询实现秒级同步。
    身份：课堂号 + 昵称；教师需口令，仅用于 UI 角色区分。
+
+   【线上地址（单一来源，2026-12-21 统一）】
+   - 网页版文件页（给人看 / 文档引用）：
+       https://github.com/wt192349/Week-14-16/blob/main/classflow-cloud.js
+   - 原始文件地址（给 <script src> / fetch 用；blob 页返回 HTML，不能当源码加载）：
+       https://raw.githubusercontent.com/wt192349/Week-14-16/main/classflow-cloud.js
+   - 仓库首页：https://github.com/wt192349/Week-14-16
    =========================================================== */
 (function(){
   "use strict";

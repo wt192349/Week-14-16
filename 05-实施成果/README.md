@@ -218,6 +218,30 @@ node server.js          # 或双击「启动课堂.cmd」
 
 边界：状态在内存（进程停即清）、只监听 `127.0.0.1`（手机扫码不可用）、无账号体系。详见 `live/README.md` 第五节，部署与演示脚本见 `07-部署交付.md` §7.4.2。
 
+
+### 8.2 课堂治理 v2（防冒名 / 中途退出 / 点名 / 教师端保护）
+
+v1 谁都能用别人学号签到、关掉页面就当没来过、学生把地址改成 `?role=teacher` 就能看到全班答案。v2 把这三件事逐条堵上，并保留"零依赖、单文件、双击就能起"的前提。
+
+| 问题 | 做法 | 位置 |
+| --- | --- | --- |
+| 冒用他人学号 | 教师先导名单（学号,姓名,专业），学生加入必须**双匹配**；首次加入签发 16 位会话票据存本机，换设备无票即拒（`device_conflict`），教师可单行「重置」 | `POST /api/roster`、`/api/join`、`/api/unlock` |
+| 只签到不参与 | 教师「抽一个人」→ 只有被点者出现「我在」，30 秒时限，应答须**本机票据**（代答、伪造、超时全部拒绝并记风险）；一轮内不重复抽人 | `POST /api/draw`、`/api/rollcall/ack`、`/api/rollcall/close` |
+| 中途退出无记录 | 每 10 秒心跳；关页面时 `sendBeacon` 立即上报；30 秒无心跳判超时；重进累加时长并在 `rejoin_count` 计数 | `POST /api/hb`、`/api/leave` |
+| 学生进教师端 | 6 位口令换 32 位令牌（`sessionStorage`）；11 个教师接口统一校验；无令牌的 `?role=teacher` 降级为学生视图并记 `authFails`；`/data/*` 下载同样要令牌 | `POST /api/teacher/login` |
+
+学生视图只拿得到自己的学号、自己的作答、匿名柱状统计与弹幕，拿不到名单、全班答卷、正确答案、风险日志。考勤导出从 5 列扩到 14 列（新增 `first_join_at,last_seen_at,left_at,left_reason,dwell_seconds,rejoin_count,device_count,rollcall_hit,rollcall_miss`），并多落一个 `audit.json`（风险、越权、点名历史）。
+
+```powershell
+cd 05-实施成果\live
+node test-v2.cjs        # 44 条断言，自动在 8799 起临时进程，跑完自动关
+node seed-demo.cjs      # 一键灌演示数据，打印带 token 的教师端地址
+```
+
+原始输出 `evidence/live-v2-check.txt`（末行「通过 44 项 / 失败 0 项」）。操作手册与 5 分钟演示脚本见 `07-部署交付.md` §7.4.4。
+
+边界（如实登记）：票据只证明"同一浏览器"，同一台电脑上真人替点拦不住；口令只在本机有效，属本地原型级身份，不等同于云端教师账号体系；浏览器清缓存后会被当成新设备，需教师重置。
+
 ## 九、教材内嵌组件实测（`embed/`，方向 4）
 
 `live/` 解决"课堂里能互动"，`embed/` 解决"教材里就地练"。组件跑在 iframe 里，章节页只加一个按钮和一段注入脚本，不改 `app.js`、不改正文。
@@ -240,3 +264,18 @@ node dev-server.js      # 必须走 http：file:// 下 origin 是 "null"，postM
 | 真教材页 | 在课程仓库 `html教材/ch05.html`（第 5 章）本地副本注入同一片段，浮层与真页面样式共存，完成作答与判定（`evidence/embed-real-ch05.png`） |
 
 边界：组件不判分、不存证（判定在父页，生产环境应在服务端）；未做多题切换、倒计时、成绩回传；真教材页验证在本地副本完成，仓库内不放教材正文。
+### 9.1 换章节只改 `config.json`
+
+题目和章节不再写死在注入片段里。`embed/config.json` 是唯一配置：`quizSrc`（组件路径）、`chapters[]`（每章的 `id/title/page/demoNote/sections/quiz`）。改完跑一次生成脚本，两章的注入片段自动重出，html 一个字都不动。
+
+```powershell
+cd 05-实施成果\embed
+node build-embed.cjs --list      # 看当前配置了哪几章
+node build-embed.cjs --check     # 校验：题干/选项/答案是否自洽（答案不在选项里会报错）
+node build-embed.cjs             # 生成 generated/inject-ch05.html、inject-ch03.html
+node build-embed.cjs --chapter ch05   # 只生成一章
+```
+
+`chapter-demo.html` 也改成读同一份配置（`fetch("config.json")`，带 `file://` 兜底配置），所以"演示页看到的题"和"注入到真教材的题"永远一致，不会出现文档一套、页面一套。加第三章只需在 `chapters[]` 里加一项，再跑一次脚本。
+
+地址口径见 `07-部署交付.md` §7.4.5：文档与人看网页版用 `.../blob/main/classflow-cloud.js`，页面加载必须用 `.../raw.githubusercontent.com/.../classflow-cloud.js`。

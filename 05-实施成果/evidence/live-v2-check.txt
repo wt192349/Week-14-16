@@ -1,0 +1,49 @@
+ClassFlow Live v2 接口自测
+时间：2026-12-21T13:00:43.473Z
+端口：8799（临时进程，跑完即关）
+  ·     临时服务已启动（PORT=8799，口令来自环境变量，不读 teacher-code.txt）
+  PASS  无口令发题被拒（403 needAuth）
+  PASS  错误口令登录失败
+  PASS  正确口令拿到令牌
+  PASS  不带令牌请求 role=teacher 被降级（拿不到名单与考勤）
+  PASS  越权尝试被计数（authFails=3）
+  PASS  导入名单 3 人（表头自动跳过）
+  PASS  名单外学号被拒
+  PASS  学号与姓名不符被拒（防冒名）
+  PASS  双匹配通过并签发会话票据
+  PASS  同一学号换设备且无票据 → 拒绝
+  PASS  原设备带票重复加入 → 允许（刷新页面不丢签到）
+  PASS  同设备第二个学号允许加入（机房共用电脑）
+  PASS  同设备多学号写入风险日志
+  PASS  教师发题成功
+  PASS  伪造票据答题被拒
+  PASS  未加入者答题被拒
+  PASS  本人带票答题成功
+  PASS  同人改选覆盖（人数不重复计）
+  PASS  带票发弹幕成功
+  PASS  学生视图不返回完整名单（拿不到别人学号）
+  PASS  学生视图只给自己的状态与总人数
+  PASS  学生视图不含正确答案
+  PASS  学生视图不含全班答卷
+  PASS  学生视图回显自己的选择
+  PASS  心跳正常
+  PASS  主动离场（sendBeacon）上报成功
+  PASS  考勤记为「中途退出」并留时间与原因
+  PASS  累计在场时长已结算（0s）
+  PASS  重新心跳 → 恢复在场并记重进 1 次
+  PASS  教师抽人成功
+  PASS  非被点名学生应答被拒
+  PASS  被点名学生用伪造票据应答被拒（防代答）
+  PASS  本人带票应答成功
+  PASS  教师可手动结束点名
+  PASS  点名历史可追溯
+  PASS  无口令下载导出文件被拒
+  PASS  带令牌导出成功
+  PASS  额外落盘 audit.json（风险 + 点名明细）
+  PASS  attendance.csv 扩展列已生效： seq,id_tail,status,note,updated_at,first_join_at,last_seen_at,left_at,left_reason,dwell_seconds,rejoin_count,device_count,rollcall_hit,rollcall_miss
+  PASS  attendance.csv 含点名命中/未应答列
+  PASS  roster.json 仍伪名化（只留学号后 4 位）
+  PASS  audit.json 记录了票据不符与越权访问
+  PASS  清空本堂课
+  PASS  清空后计数归零
+通过 44 项 / 失败 0 项

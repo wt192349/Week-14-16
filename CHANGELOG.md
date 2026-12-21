@@ -3,6 +3,45 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号沿用课程项目的阶段划分。
 每条记录四项：改动文件 / 改动原因 / 验证命令 / 验证结果。Date 为实际改动日期。
 
+## [0.12.0] - 2026-12-21 —— 课堂治理 v2（防冒名 / 中途退出 / 点名 / 教师端保护）+ 教材配置化 + 地址单一来源
+
+四问四制，全部落在 `live/` 与 `embed/` 里，并顺手把"代码指 A 仓库、文档指 B 仓库"的隐患收口。
+
+### Added
+- `05-实施成果/live/server.js`（重写，767 行）：教师口令 → 32 位令牌；名单导入 + 双匹配加入；本机票据；心跳与离场；点名应答；`publicState()` 视图分层；`audit.json` 审计
+  - 改动原因：v1 谁都能用别人学号签到、关页面不留痕、学生把地址改成 `?role=teacher` 就能看到全班答案与正确答案
+  - 验证命令：`node 05-实施成果/live/test-v2.cjs`
+  - 验证结果：通过 44 项 / 失败 0 项（原始输出 `evidence/live-v2-check.txt`）
+- `05-实施成果/live/index.html`（重写，596 行）：口令闸门、名单导入面板、点名卡片、风险与重置面板、在场时长列
+- `05-实施成果/live/test-v2.cjs`（211 行，44 断言）：自动在 8799 起临时进程（口令走环境变量、不读 `teacher-code.txt`），按真实调用顺序打接口，跑完自动关
+- `05-实施成果/live/seed-demo.cjs`（104 行）：一键灌 5 人名单 / 4 人签到 / 2 次冒名 / 1 题 3 答 / 2 条弹幕 / 1 人离场 / 1 次点名，打印带 `token` 的教师端地址
+- `05-实施成果/embed/config.json`（63 行）+ `embed/build-embed.cjs`（167 行，`--list/--check/--chapter`）：章节与题目配置化，生成 `embed/generated/inject-<id>.html`（ch05 3,506 B、ch03 3,497 B）
+  - 改动原因：换一章要手改注入片段里的题干与答案，容易和演示页、文档三处不一致
+  - 验证命令：`node 05-实施成果/embed/build-embed.cjs`
+  - 验证结果：两章题干/选项/答案自洽校验通过，片段生成成功；`chapter-demo.html` 改读同一份 `config.json`（带 `file://` 兜底）
+
+### Changed
+- `05-实施成果/src/archive.js`：`buildAttendanceCsv()` 改为**条件扩展**——记录含 `dwell_seconds` 时输出 14 列，否则仍输出 v1 的 5 列
+  - 改动原因：v2 要落出勤时长与点名结果，但 `tests/run-all.cjs` 第 119 行硬校验 5 列表头
+  - 验证结果：`run-all.cjs` 48/48、`merge-smoke.cjs` 6/6 全绿
+- `classflow.js`：顶部新增 `REPO_OWNER / REPO_NAME / GH_BRANCH` → 派生 `REPO_WEB / REPO_BLOB / REPO_RAW / CLOUD_BLOB_URL`；两处遗留的 `DSDH-Python/ISAD` 硬编码（上传面板文案、上传结果链接回退）改走常量；`openArchive()` 面板显示 blob 地址并注明"页面加载必须用 raw"；`window.ClassFlow.REPO` 暴露
+  - 改动原因：用户要求把数据地址统一为 `https://github.com/wt192349/Week-14-16/blob/main/classflow-cloud.js`，而 blob 地址返回 HTML，不能直接当 `<script src>`
+- `classflow-cloud.js`：文件头写入 blob 与 raw 两条地址及区别，评审不必翻文档
+
+### Docs
+- `03-总体设计.md`：§3.2.3 增 TB-6（本地课堂服务）/TB-7（设备票据），鉴权点由三处改五处并加"本地原型级身份"口径声明；新增 §3.5.5 本地课堂服务 17 接口表
+- `04-详细设计.md`：新增 §4.1.5 出勤与风险扩展字段（14 列 + `audit.json` + 出勤状态机 + 为什么不做迟到早退自动判定）
+- `05-实施成果.md`：§2.7 四问四制；§2.5 文件行数改 767/596
+- `06-测试报告.md`：新增记录 9（34 行断言表 + 14 列落盘表头 + 未覆盖三项）；§6.7 补 v2 口径；§6.8 加 `test-v2.cjs`
+- `07-部署交付.md`：§7.4.3 改为 config 驱动；新增 §7.4.4 操作手册（口令/名单/点名/中途退出/5 分钟演示脚本）；新增 §7.4.5 地址单一来源（blob vs raw）
+- `05-实施成果/README.md`：新增 §8.2 课堂治理 v2、§9.1 换章节只改 `config.json`
+
+### Known limits
+- 票据只证明"同一浏览器"，同机真人替点拦不住；口令仅本机有效，属本地原型级身份，不等同于云端教师账号体系（不据此主张 TC-07/08 通过）
+- 清缓存即变新设备，需教师单行重置
+- 30 秒超时在弱网下可能误判，靠 `left_reason` 事后区分
+---
+
 ## [0.11.1] - 2026-12-21 —— Node 环境落地与脚本自寻 node
 
 ### Added

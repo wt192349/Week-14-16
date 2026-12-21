@@ -17,6 +17,16 @@
   var REPO_NAME  = "Week-14-16";
   var GH_API = "https://api.github.com/repos/" + REPO_OWNER + "/" + REPO_NAME;
   var GH_BRANCH = "main";
+  /* 仓库地址单一来源：改仓库只改上面 REPO_OWNER / REPO_NAME / GH_BRANCH，下面三个自动跟着变。
+     - REPO_WEB  人类浏览的仓库首页（写文档、给老师看用）
+     - REPO_BLOB 网页版文件页，即 https://github.com/wt192349/Week-14-16/blob/main/<文件>
+     - REPO_RAW  原始文件地址，只能在 <script src> / fetch 里加载（blob 页会返回 HTML，不能当源码加载） */
+  var REPO_WEB  = "https://github.com/" + REPO_OWNER + "/" + REPO_NAME;
+  var REPO_BLOB = REPO_WEB + "/blob/" + GH_BRANCH + "/";
+  var REPO_RAW  = "https://raw.githubusercontent.com/" + REPO_OWNER + "/" + REPO_NAME + "/" + GH_BRANCH + "/";
+  /* 线上数据层的规范地址（师生双向数据层源码所在位置，D2 §2.7 / D3 §3.4 引用同一处） */
+  var CLOUD_FILE = "classflow-cloud.js";
+  var CLOUD_BLOB_URL = REPO_BLOB + CLOUD_FILE;
   var GH_TOKEN_KEY = "isad_classflow_github_token_v1";
   var STATUS = ["正常", "请假", "缺勤", "迟到", "早退", "其他"];
   var STATUS_CODE = {"正常":"normal", "请假":"leave", "缺勤":"absent", "迟到":"late", "早退":"early", "其他":"other"};
@@ -435,7 +445,7 @@
   function openUploadModal(){
     var token = getToken();
     var body =
-      '<p class="cf-sub">将当前名单直接提交到线上仓库 <code>DSDH-Python/ISAD</code> → <code>' + REPO_FILE + '</code>（<code>' + GH_BRANCH + '</code> 分支）。</p>' +
+      '<p class="cf-sub">将当前名单直接提交到线上仓库 <code>' + REPO_OWNER + '/' + REPO_NAME + '</code> → <code>' + REPO_FILE + '</code>（<code>' + GH_BRANCH + '</code> 分支）。</p>' +
       '<label class="cf-field"><span>GitHub Personal Access Token</span>' +
         '<input type="password" id="cfToken" autocomplete="off" spellcheck="false" placeholder="ghp_… 或 github_pat_…" value="' + esc(token) + '">' +
       '</label>' +
@@ -464,7 +474,7 @@
       status.textContent = "正在提交到 GitHub…";
       return putOnline(token, text, sha);
     }).then(function(res){
-      var url = res.html_url || ("https://github.com/DSDH-Python/ISAD/blob/" + GH_BRANCH + "/" + ghPath());
+      var url = res.html_url || (REPO_BLOB + ghPath());
       status.innerHTML = '✓ 已上传并提交 · <a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">查看线上文件 →</a>';
       status.className = "cf-sub cf-ok-inline";
       toast("已上传到线上仓库");
@@ -1310,6 +1320,7 @@
   function openArchive(){
     var body =
       '<p class="cf-sub">按 D4 §4.1.3 的六文件规范写入仓库 ' + REPO_OWNER + "/" + REPO_NAME + ' 的 data/archive/ 下。</p>' +
+      '<p class="cf-sub">线上数据层源码：<a href="' + CLOUD_BLOB_URL + '" target="_blank" rel="noopener noreferrer">' + CLOUD_BLOB_URL + '</a>（页面给人和文档引用；页面要加载它必须用 raw 地址 ' + REPO_RAW + CLOUD_FILE + '）</p>' +
       '<p class="cf-sub">名单与考勤取自本地，弹幕 / 题目 / 答卷从云端补拉；单文件超 1 MB 直接拒发。</p>' +
       '<label class="cf-field"><span>归档目录（留空则用 课堂号-HHmm）</span>' +
         '<input id="cfArchiveDir" type="text" placeholder="data/archive/20261218-1930"></label>' +
@@ -1359,6 +1370,8 @@
     validateParsed: validateParsed,
     drawRandomNames: drawRandomNames,
     archiveBatch: archiveBatch,
-    exportAnswerCsv: exportAnswerCsv
+    exportAnswerCsv: exportAnswerCsv,
+    /* 仓库地址单一来源，供控制台/文档/其他模块引用 */
+    REPO: { owner: REPO_OWNER, name: REPO_NAME, branch: GH_BRANCH, web: REPO_WEB, blob: REPO_BLOB, raw: REPO_RAW, cloudBlobUrl: CLOUD_BLOB_URL }
   };
 })();

@@ -58,19 +58,38 @@
     return JSON.stringify(arr, null, 2);
   }
 
+  /**
+   * 考勤表。
+   * 基础五列（与 SCHEMA 1.0 对齐）；若调用方带上了课堂过程字段
+   * （dwell_seconds / left_at / left_reason / rejoin_count / device_count / rollcall_hit / rollcall_miss），
+   * 则追加为扩展列——版本记为 1.1，便于同一套归档兼容 v1 与 v2 的 live 原型。
+   */
   function buildAttendanceCsv(students, attendance, seqMap) {
     const map = Object.create(null);
     (attendance || []).forEach((a) => { map[a.student_id] = a; });
-    const lines = ['seq,id_tail,status,note,updated_at'];
+    const EXT = ['first_join_at', 'last_seen_at', 'left_at', 'left_reason',
+      'dwell_seconds', 'rejoin_count', 'device_count', 'rollcall_hit', 'rollcall_miss'];
+    const extended = (attendance || []).some((a) => a && a.dwell_seconds != null);
+    const lines = [['seq', 'id_tail', 'status', 'note', 'updated_at'].concat(extended ? EXT : []).join(',')];
     (students || []).forEach((s) => {
       const a = map[s.student_id] || {};
-      lines.push([
+      const row = [
         seqMap.byId[s.student_id],
         maskStudent(s.student_id),
         a.status || '正常',
         csvEscape(a.note || ''),
         a.updated_at || '',
-      ].join(','));
+      ];
+      if (extended) {
+        row.push(csvEscape(a.first_join_at || ''), csvEscape(a.last_seen_at || ''),
+          csvEscape(a.left_at || ''), csvEscape(a.left_reason || ''),
+          a.dwell_seconds == null ? '' : a.dwell_seconds,
+          a.rejoin_count == null ? '' : a.rejoin_count,
+          a.device_count == null ? '' : a.device_count,
+          a.rollcall_hit == null ? '' : a.rollcall_hit,
+          a.rollcall_miss == null ? '' : a.rollcall_miss);
+      }
+      lines.push(row.join(','));
     });
     return lines.join('\n');
   }

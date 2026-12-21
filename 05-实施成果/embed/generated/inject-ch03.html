@@ -1,0 +1,72 @@
+<!-- ===== ClassFlow 教材嵌入片段 · ch03 第三章　信息系统总体设计 =====
+     由 build-embed.cjs 从 config.json 生成，请不要直接改本文件；
+     要换题/换章节请改 config.json 后重跑：node build-embed.cjs
+     放置位置：教材章节页 </body> 之前 -->
+<script>
+(function () {
+  "use strict";
+  var QUIZ_SRC = "quiz.html?classroom=CF-20261221&chapter=ch03";
+  var FAB_TEXT = "随堂测";
+  var QUESTION = {
+    "id": "Q8",
+    "stem": "总体设计的首要产出是（　）。",
+    "options": [
+      "数据库表结构",
+      "系统分层结构与模块接口",
+      "界面配色",
+      "测试用例"
+    ],
+    "answer": "B"
+  };
+  var AUTO = new URLSearchParams(location.search).get("auto") === "1";
+
+  // 1) 建按钮与浮层（不侵入教材原有 DOM）
+  var fab = document.createElement("button");
+  fab.type = "button"; fab.textContent = FAB_TEXT;
+  fab.style.cssText = "position:fixed;right:24px;bottom:24px;z-index:2147483000;min-height:44px;padding:0 20px;" +
+    "border-radius:999px;border:0;cursor:pointer;background:#2563eb;color:#fff;font:15px/1 system-ui,sans-serif;font-weight:600;" +
+    "box-shadow:0 6px 18px rgba(37,99,235,.32)";
+  var layer = document.createElement("div");
+  layer.style.cssText = "position:fixed;right:24px;bottom:24px;width:440px;max-width:calc(100vw - 32px);z-index:2147483001;display:none";
+  var close = document.createElement("button");
+  close.type = "button"; close.textContent = "×"; close.title = "收起";
+  close.style.cssText = "position:absolute;top:-12px;right:-4px;width:28px;height:28px;border:1px solid #e5e7eb;background:#fff;" +
+    "border-radius:50%;cursor:pointer;font-size:15px;line-height:1;color:#374151;box-shadow:0 2px 6px rgba(0,0,0,.14)";
+  var frame = document.createElement("iframe");
+  frame.title = FAB_TEXT; frame.src = "about:blank";
+  frame.style.cssText = "width:100%;height:448px;border:0;display:block;background:transparent";
+  layer.appendChild(close); layer.appendChild(frame);
+  document.body.appendChild(fab); document.body.appendChild(layer);
+
+  var opened = false, submitted = null;
+  function open() {
+    layer.style.display = "block"; fab.style.display = "none";
+    if (!opened) { opened = true; frame.src = QUIZ_SRC; }   // 懒加载：点了才建 iframe
+  }
+  function shut() { layer.style.display = "none"; fab.style.display = ""; }
+  fab.addEventListener("click", open);
+  close.addEventListener("click", shut);
+
+  // 2) 消息桥：origin 白名单 + source 校验 + type 白名单（D3 §3.5.4、TB-2）
+  window.addEventListener("message", function (e) {
+    if (e.origin !== location.origin) return;
+    if (e.source !== frame.contentWindow) return;
+    var msg = e.data || {}, p = msg.payload || {};
+    if (msg.type === "cf:quiz_ready") {
+      frame.contentWindow.postMessage({ type: "cf:quiz_open",
+        payload: Object.assign({}, QUESTION, AUTO ? { autoChoice: QUESTION.answer } : {}) }, location.origin);
+      return;
+    }
+    if (msg.type === "cf:quiz_submit") {
+      if (submitted === p.choice) return;
+      submitted = p.choice;
+      frame.contentWindow.postMessage({ type: "cf:quiz_result",
+        payload: { correct: p.choice === QUESTION.answer, answer: QUESTION.answer } }, location.origin);
+      return;
+    }
+    if (msg.type === "cf:quiz_closed") shut();
+  });
+
+  if (AUTO) { frame.src = QUIZ_SRC + (QUIZ_SRC.indexOf("?") >= 0 ? "&" : "?") + "auto=1"; opened = true; setTimeout(open, 60); }
+})();
+</script>
