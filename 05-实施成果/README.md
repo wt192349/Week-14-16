@@ -234,11 +234,19 @@ v1 谁都能用别人学号签到、关掉页面就当没来过、学生把地�
 
 ```powershell
 cd 05-实施成果\live
-node test-v2.cjs        # 44 条断言，自动在 8799 起临时进程，跑完自动关
+node test-v2.cjs        # 48 条断言，自动在 8799 起临时进程，跑完自动关
 node seed-demo.cjs      # 一键灌演示数据，打印带 token 的教师端地址
 ```
 
-原始输出 `evidence/live-v2-check.txt`（末行「通过 44 项 / 失败 0 项」）。操作手册与 5 分钟演示脚本见 `07-部署交付.md` §7.4.4。
+原始输出 `evidence/live-v2-check.txt`（末行「通过 48 项 / 失败 0 项」）。操作手册与 5 分钟演示脚本见 `07-部署交付.md` §7.4.4。
+
+截图（2026-12-21 实拍，`evidence/live2-teacher.png`、`evidence/live2-student.png`）：
+
+![教师端 v2](evidence/live2-teacher.png)
+
+![学生端 v2](evidence/live2-student.png)
+
+截图脚本 `live/shot-cdp.cjs`、`live/shot-student.cjs`：走 CDP 直连，绕开「页面里有 SSE 长连接 → headless 等不到 idle → 截不出图」的问题（`--screenshot` 的旧办法在这套页面上必然超时）。
 
 边界（如实登记）：票据只证明"同一浏览器"，同一台电脑上真人替点拦不住；口令只在本机有效，属本地原型级身份，不等同于云端教师账号体系；浏览器清缓存后会被当成新设备，需教师重置。
 

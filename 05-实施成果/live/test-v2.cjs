@@ -92,7 +92,7 @@ function waitReady(ms) {
 
     r = await post("/api/join", { student_id: "2303408050", name: "张三", device_id: "dev-A" });
     ok(r.body.ok === true && !!r.body.ticket, "双匹配通过并签发会话票据");
-    const T1 = r.body.ticket;
+    let T1 = r.body.ticket;
 
     r = await post("/api/join", { student_id: "2303408050", name: "张三", device_id: "dev-B" });
     ok(r.body.ok === false && r.body.kind === "device_conflict", "同一学号换设备且无票据 → 拒绝", JSON.stringify(r.body));
@@ -100,8 +100,20 @@ function waitReady(ms) {
     r = await post("/api/join", { student_id: "2303408050", name: "张三", device_id: "dev-A", ticket: T1 });
     ok(r.body.ok === true, "原设备带票重复加入 → 允许（刷新页面不丢签到）");
 
+    /* ---------- 2b. 教师重置后新设备必须能进来（回归） ---------- */
+    r = await post("/api/unlock", { student_id: "2303408050" }, TK);
+    ok(r.body.ok === true, "教师重置该学号的设备绑定");
+    r = await post("/api/join", { student_id: "2303408050", name: "张三", device_id: "dev-C" });
+    ok(r.body.ok === true && !!r.body.ticket, "重置后新设备可加入并拿到新票据", JSON.stringify(r.body));
+    const T1b = r.body.ticket;
+    r = await post("/api/join", { student_id: "2303408050", name: "张三", device_id: "dev-A", ticket: T1 });
+    ok(r.body.ok === false && r.body.kind === "device_conflict", "旧设备的旧票据在重置后失效");
+    r = await post("/api/hb", { student_id: "2303408050", device_id: "dev-C", ticket: T1b });
+    ok(r.body.ok === true, "新票据可用于心跳（重置后链路打通）");
+    T1 = T1b;
+
     /* ---------- 3. 同设备多学号留痕 ---------- */
-    const r2 = await post("/api/join", { student_id: "2303408051", name: "李四", device_id: "dev-A" });
+    const r2 = await post("/api/join", { student_id: "2303408051", name: "李四", device_id: "dev-C" });
     ok(r2.body.ok === true, "同设备第二个学号允许加入（机房共用电脑）");
     r = await get("/api/state?role=teacher", TK);
     ok((r.body.risks || []).some((x) => x.type === "SHARED_DEVICE"), "同设备多学号写入风险日志");

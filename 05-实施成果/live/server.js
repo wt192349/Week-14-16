@@ -227,6 +227,9 @@ function joinClass(body) {
     exists.name = name;
     if (major) exists.major = major;
     exists.device_id = exists.device_id || deviceId;
+    // 教师重置后票据被清空：这一次加入就是"新设备首次加入"，必须重新签发票据，
+    // 否则新设备永远拿不到票、也永远进不来（重置等于无效）。
+    if (!exists.ticket) exists.ticket = randHex(8);
   } else {
     state.roster.push({
       student_id: sid, name: name, major: major || "未填写",
@@ -718,7 +721,9 @@ const server = http.createServer(async (req, res) => {
         const person = state.roster.find((s) => s.student_id === sid);
         if (!person) out = { ok: false, error: "该学号尚未加入" };
         else {
-          person.ticket = randHex(8);
+          // 票据必须清空（不能换一个新值）：新设备手上没有票，
+          // 若把 ticket 换成新随机值，join 会一直判 device_conflict，重置就没用了。
+          person.ticket = "";
           person.device_id = "";
           const a = state.attendance[sid];
           if (a) a.device_ids = [];
