@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClassFlow Live · 课堂互动</title>
+<style>
+  :root{
+    --blue:#165dff; --green:#00b42a; --orange:#ff7d00; --red:#f53f3f;
+    --text:#1d2129; --sub:#86909c; --line:#e5e6eb; --bg:#f5f7fa; --card:#fff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{position:sticky;top:0;z-index:9;display:flex;align-items:center;gap:12px;padding:10px 18px;background:#fff;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:16px;font-weight:600}
+  .pill{padding:2px 10px;border-radius:99px;background:#e8f3ff;color:var(--blue);font-size:12px}
+  .spacer{flex:1}
+  .link{padding:5px 12px;border:1px solid var(--line);border-radius:6px;color:var(--text);text-decoration:none;font-size:13px}
+  .link.on{border-color:var(--blue);color:var(--blue);background:#e8f3ff}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sub);margin-right:6px}
+  .dot.live{background:var(--green);box-shadow:0 0 0 3px rgba(0,186,42,.15)}
+  main{max-width:1180px;margin:16px auto 60px;padding:0 18px;display:grid;gap:14px;grid-template-columns:1fr}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card h2{margin:0 0 10px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .card h2 small{font-weight:400;color:var(--sub);font-size:12px}
+  .kpis{display:grid;gap:10px;grid-template-columns:repeat(5,1fr)}
+  .kpi{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .kpi b{display:block;font-size:22px;line-height:1.2}
+  .kpi span{color:var(--sub);font-size:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input,textarea{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;outline:none;background:#fff}
+  input:focus,textarea:focus{border-color:var(--blue)}
+  button{font:inherit;padding:7px 14px;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:6px;cursor:pointer}
+  button.ghost{background:#fff;color:var(--blue)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .grid2{display:grid;gap:14px;grid-template-columns:1.15fr .85fr}
+  @media(max-width:860px){.grid2{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}}
+  .bars{display:grid;gap:8px;margin-top:6px}
+  .bar{display:grid;grid-template-columns:22px 1fr 84px;gap:8px;align-items:center}
+  .bar .track{height:22px;background:#f2f3f5;border-radius:4px;overflow:hidden}
+  .bar .fill{height:100%;background:var(--blue);border-radius:4px;transition:width .3s}
+  .bar .fill.ok{background:var(--green)}
+  .bar .meta{color:var(--sub);font-size:12px;text-align:right}
+  .tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:12px;background:#f2f3f5;color:var(--sub)}
+  .tag.ok{background:#e8ffea;color:var(--green)}
+  .tag.warn{background:#fff7e8;color:var(--orange)}
+  .feed{max-height:280px;overflow:auto;display:grid;gap:6px}
+  .msg{display:flex;gap:8px;padding:6px 8px;background:#fafbfc;border-radius:6px}
+  .msg b{color:var(--blue);font-weight:500;min-width:56px}
+  .opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .opt{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;text-align:left;color:var(--text)}
+  .opt:hover{border-color:var(--blue)}
+  .opt.sel{border-color:var(--blue);background:#e8f3ff;color:var(--blue)}
+  .muted{color:var(--sub);font-size:12px}
+  .hide{display:none!important}
+  .out{white-space:pre-wrap;font:12px/1.7 Consolas,monospace;background:#fafbfc;border:1px solid var(--line);border-radius:6px;padding:10px;max-height:180px;overflow:auto}
+  .empty{color:var(--sub);padding:16px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>ClassFlow Live</h1>
+  <span class="pill" id="classroomId">—</span>
+  <span class="muted" id="conn"><span class="dot" id="connDot"></span>连接中…</span>
+  <span class="spacer"></span>
+  <a class="link" id="toTeacher" href="/?role=teacher">教师端</a>
+  <a class="link" id="toStudent" href="/?role=student">学生端</a>
+</header>
+
+<main>
+  <!-- 教师端 -->
+  <section id="teacherPane" class="hide">
+    <div class="card">
+      <h2>课堂概览 <small>数据由服务端实时推送，无需刷新</small></h2>
+      <div class="kpis">
+        <div class="kpi"><b id="kJoin">0</b><span>已加入</span></div>
+        <div class="kpi"><b id="kPresent">0</b><span>已到（正常/迟到）</span></div>
+        <div class="kpi"><b id="kRate">0%</b><span>签到率</span></div>
+        <div class="kpi"><b id="kDanmaku">0</b><span>弹幕</span></div>
+        <div class="kpi"><b id="kAnswered">0</b><span>本题已答</span></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>发布题目 <small>发布后学生端立即出现</small></h2>
+        <div class="row">
+          <input id="qStem" placeholder="题干，例如：档案鉴定的首要原则是？" style="flex:1;min-width:240px">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="qA" placeholder="A 选项" style="flex:1">
+          <input id="qB" placeholder="B 选项" style="flex:1">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="qC" placeholder="C 选项" style="flex:1">
+          <input id="qD" placeholder="D 选项" style="flex:1">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <span class="muted">正确答案</span>
+          <select id="qAnswer" style="padding:7px 10px;border:1px solid var(--line);border-radius:6px">
+            <option>A</option><option>B</option><option>C</option><option>D</option>
+          </select>
+          <button id="btnPublish">发布题目</button>
+          <span class="muted" id="publishTip"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>实时答题分布 <small id="chartTitle">暂无进行中的题目</small></h2>
+        <div class="bars" id="bars"><div class="empty">发布一道题后，这里会出现实时柱状图</div></div>
+        <p class="muted" id="chartFoot" style="margin:8px 0 0"></p>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>弹幕墙 <small>最新 60 条，姓名已打码</small></h2>
+        <div class="feed" id="feed"><div class="empty">还没有弹幕</div></div>
+      </div>
+
+      <div class="card">
+        <h2>导出与归档 <small>按 D4 §4.1.3 六文件规范</small></h2>
+        <div class="row">
+          <button id="btnExport">生成并落盘</button>
+          <button class="ghost" id="btnReset">清空本堂课</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0">导出会写入 <code>05-实施成果/live/data/&lt;课堂号&gt;/</code>，并给出每个文件的下载链接（CSV 可直接用 Excel 打开）。</p>
+        <div class="out" id="exportOut" style="margin-top:8px">未导出</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 学生端 -->
+  <section id="studentPane" class="hide">
+    <div class="card" id="joinCard">
+      <h2>加入课堂 <small>学号 8–12 位数字，加入即签到</small></h2>
+      <div class="row">
+        <input id="sSid" placeholder="学号" style="width:180px">
+        <input id="sName" placeholder="姓名" style="width:140px">
+        <input id="sMajor" placeholder="专业（可空）" style="width:160px">
+        <button id="btnJoin">加入并签到</button>
+        <span class="muted" id="joinTip"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>我的状态</h2>
+      <p id="myStatus" class="muted">尚未加入</p>
+    </div>
+
+    <div class="card">
+      <h2>随堂练习 <small id="stuQTitle">等待老师发题</small></h2>
+      <p id="stuQStem" style="font-size:15px;margin:4px 0 0"></p>
+      <div class="opts" id="stuOpts"></div>
+      <p class="muted" id="stuAnsTip" style="margin:8px 0 0"></p>
+    </div>
+
+    <div class="card">
+      <h2>发弹幕 <small>最多 60 字，上墙后全班可见</small></h2>
+      <div class="row">
+        <input id="dText" placeholder="说点什么…" style="flex:1;min-width:220px">
+        <button id="btnDanmaku">发送</button>
+        <span class="muted" id="dTip"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var qs = new URLSearchParams(location.search);
+  var role = qs.get("role") === "teacher" ? "teacher" : "student";
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null;
+  // 学号优先取 URL 参数（便于教师预置学生端链接、也便于自动化截图），否则读本机记忆
+  var mySid = qs.get("sid") || localStorage.getItem("cf_live_sid") || "";
+  if (qs.get("sid")) localStorage.setItem("cf_live_sid", qs.get("sid"));
+  var lastQ = null;
+
+  $("toTeacher").className = "link" + (role === "teacher" ? " on" : "");
+  $("toStudent").className = "link" + (role === "student" ? " on" : "");
+  $(role === "teacher" ? "teacherPane" : "studentPane").classList.remove("hide");
+
+  function post(path, body) {
+    return fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.json(); });
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function renderTeacher() {
+    var c = state.counts;
+    $("kJoin").textContent = c.joined;
+    $("kPresent").textContent = c.present;
+    $("kRate").textContent = (c.joined ? Math.round(c.present * 100 / c.joined) : 0) + "%";
+    $("kDanmaku").textContent = c.danmaku;
+    $("kAnswered").textContent = c.answered;
+
+    // 弹幕
+    var feed = $("feed");
+    if (!state.danmaku.length) {
+      feed.innerHTML = '<div class="empty">还没有弹幕</div>';
+    } else {
+      feed.innerHTML = state.danmaku.slice(-60).reverse().map(function (d) {
+        return '<div class="msg"><b>' + esc(d.nickname) + '</b><span>' + esc(d.content) + '</span></div>';
+      }).join("");
+    }
+
+    // 柱状图
+    var q = state.questions.find(function (x) { return x.id === state.activeQuestionId; });
+    if (!q) {
+      $("chartTitle").textContent = "暂无进行中的题目";
+      $("bars").innerHTML = '<div class="empty">发布一道题后，这里会出现实时柱状图</div>';
+      $("chartFoot").textContent = "";
+      return;
+    }
+    var mine = state.answers.filter(function (a) { return a.question_id === q.id; });
+    var total = mine.length;
+    var countsBy = { A: 0, B: 0, C: 0, D: 0 };
+    mine.forEach(function (a) { if (countsBy[a.choice] != null) countsBy[a.choice] += 1; });
+    var max = Math.max.apply(null, Object.keys(countsBy).map(function (k) { return countsBy[k]; }).concat([1]));
+    var correct = 0;
+    if (q.answer) correct = countsBy[q.answer] || 0;
+
+    $("chartTitle").textContent = q.id + " · " + q.stem;
+    $("bars").innerHTML = q.options.map(function (text, i) {
+      var key = "ABCD"[i];
+      var n = countsBy[key];
+      var pct = total ? Math.round(n * 100 / total) : 0;
+      var isOk = q.answer === key;
+      return '<div class="bar"><span class="muted">' + key + '</span>' +
+        '<div class="track"><div class="fill' + (isOk ? " ok" : "") + '" style="width:' + Math.round(n * 100 / max) + '%"></div></div>' +
+        '<span class="meta">' + n + ' 人 · ' + pct + '%' + (isOk ? ' ✓' : '') + '</span></div>';
+    }).join("");
+    $("chartFoot").textContent = "作答 " + total + " 人"
+      + (q.answer ? "（正确率 " + (total ? Math.round(correct * 100 / total) : 0) + "%，正确答案 " + q.answer + "）" : "")
+      + " · 选项：" + q.options.map(function (t, i) { return "ABCD"[i] + "." + t; }).join("  ");
+  }
+
+  function renderStudent() {
+    var me = state.roster.find(function (s) { return s.student_id === mySid; });
+    if (me) {
+      var a = state.attendance[mySid] || { status: "正常" };
+      $("myStatus").innerHTML = '已加入：<b>' + esc(me.name) + '</b>（' + esc(me.student_id) + '）'
+        + '　签到：<span class="tag ' + (a.status === "正常" ? "ok" : "warn") + '">' + esc(a.status) + '</span>'
+        + '　本堂共 ' + state.roster.length + ' 人';
+      $("sSid").value = me.student_id;
+      $("sName").value = me.name;
+      $("sMajor").value = me.major === "未填写" ? "" : me.major;
+    } else {
+      $("myStatus").textContent = "尚未加入";
+    }
+
+    var q = state.questions.find(function (x) { return x.id === state.activeQuestionId; });
+    if (!q) {
+      $("stuQTitle").textContent = "等待老师发题";
+      $("stuQStem").textContent = "";
+      $("stuOpts").innerHTML = "";
+      $("stuAnsTip").textContent = "";
+      lastQ = null;
+      return;
+    }
+    $("stuQTitle").textContent = "第 " + q.id + " 题 · 已答 " + state.counts.answered + " 人";
+    $("stuQStem").textContent = q.stem;
+    var mineAns = state.answers.find(function (a) { return a.question_id === q.id && a.student_id === mySid; });
+    lastQ = q;
+    $("stuOpts").innerHTML = q.options.map(function (text, i) {
+      var key = "ABCD"[i];
+      var sel = mineAns && mineAns.choice === key;
+      return '<button class="opt' + (sel ? " sel" : "") + '" data-choice="' + key + '">'
+        + key + "　" + esc(text) + "</button>";
+    }).join("");
+    $("stuAnsTip").textContent = mineAns
+      ? "已提交 " + mineAns.choice + "，可改选（以最后一次为准）"
+      : (me ? "请选择你的答案" : "请先加入课堂");
+  }
+
+  function render() {
+    if (!state) return;
+    $("classroomId").textContent = state.classroomId;
+    if (role === "teacher") renderTeacher(); else renderStudent();
+  }
+
+  function connect() {
+    fetch("/api/state?role=" + role).then(function (r) { return r.json(); }).then(function (s) {
+      state = s; render();
+      $("connDot").classList.add("live");
+      $("conn").lastChild.textContent = "已连接";
+    }).catch(function () { $("conn").lastChild.textContent = "连接失败"; });
+
+    var es = new EventSource("/api/stream?role=" + role);
+    es.onmessage = function (e) {
+      try { state = JSON.parse(e.data); } catch (err) { return; }
+      $("connDot").classList.add("live");
+      $("conn").lastChild.textContent = "实时推送中";
+      render();
+    };
+    es.onerror = function () {
+      $("connDot").classList.remove("live");
+      $("conn").lastChild.textContent = "重连中…";
+    };
+  }
+
+  /* ---------- 教师端交互 ---------- */
+  if (role === "teacher") {
+    $("btnPublish").addEventListener("click", function () {
+      var body = {
+        stem: $("qStem").value,
+        options: [$("qA").value, $("qB").value, $("qC").value, $("qD").value].filter(function (x) { return String(x).trim(); }),
+        answer: $("qAnswer").value
+      };
+      post("/api/question", body).then(function (r) {
+        $("publishTip").textContent = r.ok ? "已发布 " + r.question.id : ("失败：" + r.error);
+        if (r.ok) { $("qStem").value = ""; }
+      });
+    });
+
+    $("btnExport").addEventListener("click", function () {
+      $("exportOut").textContent = "正在生成…";
+      post("/api/export", {}).then(function (r) {
+        if (!r.ok) { $("exportOut").textContent = "失败：" + r.error; return; }
+        var lines = ["落盘目录：" + r.dir, "文件 " + r.files.length + " 个："];
+        r.files.forEach(function (f) { lines.push("  " + f.file + "  " + f.bytes + " B   " + f.url); });
+        lines.push("counts：" + JSON.stringify(r.counts));
+        $("exportOut").textContent = lines.join("\n");
+      });
+    });
+
+    $("btnReset").addEventListener("click", function () {
+      if (!confirm("确定清空本堂课的所有数据？")) return;
+      post("/api/reset", {}).then(function () { $("exportOut").textContent = "已清空"; });
+    });
+  }
+
+  /* ---------- 学生端交互 ---------- */
+  if (role === "student") {
+    $("btnJoin").addEventListener("click", function () {
+      post("/api/join", { student_id: $("sSid").value, name: $("sName").value, major: $("sMajor").value })
+        .then(function (r) {
+          if (!r.ok) { $("joinTip").textContent = r.error; return; }
+          mySid = String($("sSid").value).trim();
+          localStorage.setItem("cf_live_sid", mySid);
+          $("joinTip").textContent = "加入成功，已签到";
+        });
+    });
+
+    $("stuOpts").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-choice]");
+      if (!btn) return;
+      if (!mySid) { $("stuAnsTip").textContent = "请先加入课堂"; return; }
+      if (!lastQ) return;
+      post("/api/answer", { student_id: mySid, question_id: lastQ.id, choice: btn.getAttribute("data-choice") })
+        .then(function (r) {
+          $("stuAnsTip").textContent = r.ok ? ("已提交 " + btn.getAttribute("data-choice")) : ("失败：" + r.error);
+        });
+    });
+
+    $("btnDanmaku").addEventListener("click", function () {
+      if (!mySid) { $("dTip").textContent = "请先加入课堂"; return; }
+      post("/api/danmaku", { student_id: mySid, text: $("dText").value }).then(function (r) {
+        $("dTip").textContent = r.ok ? "已上墙" : ("失败：" + r.error);
+        if (r.ok) $("dText").value = "";
+      });
+    });
+  }
+
+  connect();
+})();
+</script>
+</body>
+</html>

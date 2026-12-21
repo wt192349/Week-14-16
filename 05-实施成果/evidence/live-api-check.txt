@@ -1,0 +1,27 @@
+== ClassFlow Live 接口全链路自检（2026-12-21）==
+reset -> {"ok":true}
+非法学号 1234 -> {"ok":false,"error":"学号需 8–12 位数字"}
+加入 2504408016 王涛 -> {"ok":true}
+加入 2504408017 顾明僖 -> {"ok":true}
+加入 2504408018 李思远 -> {"ok":true}
+加入 2504408019 陈嘉禾 -> {"ok":true}
+请假 2504408019 -> {"ok":true}
+弹幕1 -> {"ok":true}
+弹幕2 -> {"ok":true}
+弹幕3 超长截断 -> {"ok":true}
+发题 -> {"ok":true,"question":{"id":"Q0001","stem":"本地课堂原型向浏览器推送状态，用的是哪种技术？","options":["SSE 服务端推送事件","WebSocket 全双工","前端定时轮询","Cookie 长连接"],"answer":"A","published":true,"created_at":"2026-12-21T12:07:28.619Z"}}
+答题 8016 A -> {"ok":true}
+答题 8017 A -> {"ok":true}
+答题 8018 C -> {"ok":true}
+答题 8017 改选 B -> {"ok":true,"updated":true}
+未加入者 2599000000 答题 -> {"ok":false,"error":"请先加入课堂"}
+teacher.state counts -> {"joined":4,"present":3,"late":0,"danmaku":3,"answered":3,"questions":1} ; 正确答案可见 = A ; 答卷含 student_id = True
+student.state counts -> {"joined":4,"present":3,"late":0,"danmaku":3,"answered":3,"questions":1} ; 正确答案已剔除 = True ; 答卷含 student_id = False
+导出 ok=True 目录=C:\Users\ZhuanZ1\Doubao\chats\2026-12-11\new-chat-3\Week-14-16-push\05-实施成果\live\data\CF-20261221
+  roster.json  388 B
+  attendance.csv  202 B
+  danmaku.jsonl  500 B
+  questions.json  342 B
+  answers.csv  144 B
+  meta.json  236 B
+导出 counts -> {"roster":4,"attendance":4,"danmaku":3,"questions":1,"answers":3}
