@@ -288,4 +288,16 @@ node build-embed.cjs --chapter ch05   # 只生成一章
 
 `chapter-demo.html` 也改成读同一份配置（`fetch("config.json")`，带 `file://` 兜底配置），所以"演示页看到的题"和"注入到真教材的题"永远一致，不会出现文档一套、页面一套。加第三章只需在 `chapters[]` 里加一项，再跑一次脚本。
 
+### 9.2 课堂上把教材发给学生
+
+`live/server.js` 把 `embed/` 挂在同一个端口的 `/embed/` 下，所以教师端、学生端、章节页同源（`postMessage` 的同源校验才过得去），不必再单开 8788。
+
+| 角色 | 操作 | 结果 |
+| --- | --- | --- |
+| 教师 | 「③ 下发数字教材」选章 → 下发本章 | 学生端弹出教材卡片；卡片显示「已打开 x / N 人」与已读学号尾号 |
+| 学生 | 学号+姓名加入后点「打开教材（就地作答）」 | 章节页在页面内浮层载入，随堂题就在页内；打开动作带票据上报 |
+| 教师 | 导出 | 多出 `chapter-opens.csv`（`student_id,name,chapter_id,chapter_title,opened_at`） |
+
+学生用手机：服务默认监听 `0.0.0.0`，启动时打印 `http://<局域网IP>:8787/?role=student`，同 Wi-Fi 直接输；`99-一键入口` 会额外生成「学生端-手机用.url」。自测 `node live/test-chapter.cjs`（29 条），操作说明见 `07-部署交付.md` §7.4.6。
+
 地址口径见 `07-部署交付.md` §7.4.5：文档与人看网页版用 `.../blob/main/classflow-cloud.js`，页面加载必须用 `.../raw.githubusercontent.com/.../classflow-cloud.js`。

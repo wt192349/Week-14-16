@@ -29,10 +29,13 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { URL } = require("url");
+const os = require("os");
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, "data");
+const EMBED_DIR = path.join(ROOT, "..", "embed");
 const PORT = Number(process.env.PORT || 8787);
+const HOST = process.env.CF_HOST || "0.0.0.0";   // 绑全网卡：学生用手机扫同一个局域网地址即可打开
 const CODE_FILE = path.join(ROOT, "teacher-code.txt");
 
 const ID_RE = /^\d{8,12}$/;
@@ -45,6 +48,23 @@ try {
   CFArchive = require(path.join(ROOT, "..", "src", "archive.js"));
 } catch (e) {
   console.warn("[warn] 未加载 src/archive.js，导出会退化为纯 JSON：" + e.message);
+}
+
+/* ------------------------------ 数字教材（读 embed/config.json） ------------------------------ */
+
+/**
+ * 教材只描述「哪一章挂哪道题」，正文不复制进本仓库。
+ * 章节列表完全由 ../embed/config.json 决定：换章节只改那个文件，不动这里的代码。
+ */
+let TEXTBOOK = { title: "数字教材", chapters: [] };
+try {
+  const cfg = JSON.parse(fs.readFileSync(path.join(EMBED_DIR, "config.json"), "utf8"));
+  TEXTBOOK = {
+    title: (cfg.textbook && cfg.textbook.title) || "数字教材",
+    chapters: (cfg.chapters || []).map((c) => ({ id: c.id, title: c.title, quiz: c.quiz ? c.quiz.id : "" })),
+  };
+} catch (e) {
+  console.warn("[warn] 未读到 embed/config.json，教材下发不可用：" + e.message);
 }
 
 /* ------------------------------ 教师口令 ------------------------------ */
@@ -79,6 +99,7 @@ const state = {
   activeQuestionId: null,
   rollcall: null,       // {id, student_id, issued_at, deadline, ack_at, state}
   rollcalls: [],        // 历史 {id, student_id, state, issued_at, ack_at, ms}
+  chapter: null,        // 已下发教材 {id, title, at, opens:[{student_id, at}]}
   risks: [],            // {at, type, sid_tail, detail}
   authFails: 0,
   seq: { danmaku: 0, question: 0, answer: 0, rollcall: 0 },
@@ -419,6 +440,46 @@ function ackRollcall(body) {
   return { ok: true, rollcall: rc };
 }
 
+/* ------------------------------ 教材下发 ------------------------------ */
+
+/** 教师下发一章：章节必须存在于 embed/config.json */
+function dispatchChapter(body) {
+  const id = String(body.chapter_id || body.id || "").trim();
+  if (!TEXTBOOK.chapters.length) return { ok: false, error: "未读到 embed/config.json，无法下发教材" };
+  const ch = TEXTBOOK.chapters.find((c) => c.id === id);
+  if (!ch) {
+    return { ok: false, error: "没有这一章：" + id + "（可用：" + TEXTBOOK.chapters.map((c) => c.id).join(" / ") + "）" };
+  }
+  state.chapter = { id: ch.id, title: ch.title, at: nowISO(), opens: [] };
+  risk("CHAPTER_PUSH", "", "下发教材 " + ch.id + " " + ch.title);
+  return { ok: true, chapter: { id: ch.id, title: ch.title, at: state.chapter.at } };
+}
+
+function closeChapter() {
+  if (!state.chapter) return { ok: true, none: true };
+  risk("CHAPTER_CLOSE", "", "收起教材 " + state.chapter.id);
+  state.chapter = null;
+  return { ok: true };
+}
+
+/**
+ * 学生上报「我打开了这一章」。同样要本机票据：
+ * 没有票据的请求记风险，防止有人挂着别人的学号替全班刷「打开」。
+ */
+function openChapter(body) {
+  if (!state.chapter) return { ok: false, error: "老师还没下发教材" };
+  const sid = String(body.student_id || "").trim();
+  const ck = checkTicket(sid, body.ticket, "chapter_open");
+  if (!ck.ok) return ck;
+  const id = String(body.chapter_id || state.chapter.id).trim();
+  if (id !== state.chapter.id) return { ok: false, error: "这一章已不是当前下发的章节，请刷新" };
+  if (!state.chapter.opens.some((o) => o.student_id === sid)) {
+    state.chapter.opens.push({ student_id: sid, at: nowISO() });
+    risk("CHAPTER_OPEN", sid, "打开教材 " + id);
+  }
+  return { ok: true, opened: state.chapter.opens.length, total: state.roster.length };
+}
+
 function sweep() {
   const now = Date.now();
   Object.keys(state.attendance).forEach((sid) => {
@@ -514,9 +575,25 @@ function exportArchive() {
     risks: state.risks,
     authFails: state.authFails,
     rollcalls: state.rollcalls,
+    chapter: state.chapter ? { id: state.chapter.id, title: state.chapter.title, at: state.chapter.at } : null,
+    chapterOpens: state.chapter ? state.chapter.opens : [],
   };
   fs.writeFileSync(path.join(dir, "audit.json"), JSON.stringify(extra, null, 2), "utf8");
   written.push({ file: "audit.json", bytes: Buffer.byteLength(JSON.stringify(extra, null, 2), "utf8"), url: "/data/" + state.classroomId + "/audit.json" });
+
+  // 教材打开明细：只有本堂课下发过教材才落这个文件
+  if (state.chapter) {
+    const nameOf = (sid) => (state.roster.find((s) => s.student_id === sid) || {}).name || "";
+    const rows = ["student_id,name,chapter_id,chapter_title,opened_at"];
+    state.chapter.opens.forEach((o) => {
+      rows.push([o.student_id, nameOf(o.student_id), state.chapter.id, state.chapter.title, o.at]
+        .map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(","));
+    });
+    if (state.chapter.opens.length === 0) rows.push("");
+    const csv = rows.join("\n") + "\n";
+    fs.writeFileSync(path.join(dir, "chapter-opens.csv"), csv, "utf8");
+    written.push({ file: "chapter-opens.csv", bytes: Buffer.byteLength(csv, "utf8"), url: "/data/" + state.classroomId + "/chapter-opens.csv" });
+  }
   fs.writeFileSync(path.join(dir, "state.json"), JSON.stringify(publicState(true), null, 2), "utf8");
   return { ok: true, dir: dir, files: written, counts: built.counts, meta: built.meta };
 }
@@ -552,6 +629,21 @@ function publicState(asTeacher, meSid) {
     activeQuestionId: state.activeQuestionId,
     danmaku: state.danmaku.slice(-60).map((x) => ({ id: x.id, content: x.content, nickname: x.nickname, created_at: x.created_at })),
     tally: state.activeQuestionId ? tallyOf(state.activeQuestionId) : { A: 0, B: 0, C: 0, D: 0 },
+    // 教材：学生拿到标题、地址与「我是否打开过」；教师额外拿到打开明细
+    chapter: state.chapter
+      ? {
+        id: state.chapter.id,
+        title: state.chapter.title,
+        at: state.chapter.at,
+        url: "/embed/chapter-demo.html?chapter=" + encodeURIComponent(state.chapter.id),
+        openedCount: state.chapter.opens.length,
+        rosterSize: state.roster.length,
+        openedByMe: asTeacher ? undefined : state.chapter.opens.some((o) => o.student_id === meSid),
+        opens: asTeacher ? state.chapter.opens : undefined,
+      }
+      : null,
+    chapters: asTeacher ? TEXTBOOK.chapters : undefined,
+    textbookTitle: TEXTBOOK.title,
   };
 
   if (asTeacher) {
@@ -686,7 +778,7 @@ const server = http.createServer(async (req, res) => {
     catch (e) { return sendJSON(res, 400, { ok: false, error: e.message }); }
 
     // 教师专属动作
-    const teacherOnly = ["/api/roster", "/api/question", "/api/attendance", "/api/export", "/api/reset", "/api/draw", "/api/rollcall/close", "/api/unlock"];
+    const teacherOnly = ["/api/roster", "/api/question", "/api/attendance", "/api/export", "/api/reset", "/api/draw", "/api/rollcall/close", "/api/unlock", "/api/chapter", "/api/chapter/close"];
     if (teacherOnly.indexOf(p) >= 0 && !guardTeacher(req, res, u, p)) return;
 
     let out;
@@ -730,11 +822,15 @@ const server = http.createServer(async (req, res) => {
           risk("UNLOCK", sid, "教师重置该学号的设备绑定");
           out = { ok: true, student_id: sid };
         }
-      } else if (p === "/api/export") out = exportArchive();
+      } else if (p === "/api/chapter") out = dispatchChapter(body);
+      else if (p === "/api/chapter/close") out = closeChapter();
+      else if (p === "/api/chapter/open") out = openChapter(body);
+      else if (p === "/api/export") out = exportArchive();
       else if (p === "/api/reset") {
         state.roster = []; state.attendance = {}; state.danmaku = [];
         state.questions = []; state.answers = []; state.activeQuestionId = null;
         state.rollcall = null; state.rollcalls = []; state.risks = []; state.authFails = 0;
+        state.chapter = null;
         state.seq = { danmaku: 0, question: 0, answer: 0, rollcall: 0 };
         out = { ok: true };
       } else out = { ok: false, error: "未知接口" };
@@ -743,6 +839,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (out.ok !== false) broadcast();
     return sendJSON(res, out.ok === false ? 400 : 200, out);
+  }
+
+  // 教材静态资源走同一个端口：学生端 iframe 与章节页同源，postMessage 校验才通得过
+  if (p === "/embed" || p.indexOf("/embed/") === 0) {
+    const rel = p.replace(/^\/embed\/?/, "") || "chapter-demo.html";
+    const target = path.normalize(path.join(EMBED_DIR, rel));
+    if (target.indexOf(EMBED_DIR) !== 0) return send(res, 403, "forbidden", "text/plain; charset=utf-8");
+    return serveFile(res, target);
   }
 
   if (p === "/data" || p.indexOf("/data/") === 0) {
@@ -763,10 +867,24 @@ const server = http.createServer(async (req, res) => {
 
 setInterval(sweep, 5000).unref();
 
-server.listen(PORT, "127.0.0.1", () => {
-  console.log("ClassFlow Live v2 已启动");
+function lanIPs() {
+  const out = [];
+  const it = os.networkInterfaces();
+  Object.keys(it).forEach((k) => {
+    (it[k] || []).forEach((a) => {
+      if (a.family === "IPv4" && !a.internal) out.push(a.address);
+    });
+  });
+  return out;
+}
+
+server.listen(PORT, HOST, () => {
+  const lan = lanIPs();
+  console.log("ClassFlow Live v2 已启动（监听 " + HOST + ":" + PORT + "）");
   console.log("  教师端  http://localhost:" + PORT + "/?role=teacher");
   console.log("  学生端  http://localhost:" + PORT + "/?role=student");
+  lan.forEach((ip) => console.log("  同一局域网学生用  http://" + ip + ":" + PORT + "/?role=student"));
   console.log("  教师口令 " + TEACHER_CODE + "（同目录 teacher-code.txt，可用环境变量 TEACHER_CODE 覆盖）");
+  console.log("  教材章节 " + (TEXTBOOK.chapters.length ? TEXTBOOK.chapters.map((c) => c.id).join(" / ") : "未读到 embed/config.json") + "（换章节只改 embed/config.json）");
   console.log("  数据目录 " + DATA_DIR);
 });

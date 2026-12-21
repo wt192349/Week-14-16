@@ -10,6 +10,20 @@ $here = $PSScriptRoot
 $port = 8787
 $base = "http://127.0.0.1:$port"
 
+# 局域网地址：学生用手机时走这个（服务绑 0.0.0.0）
+function Get-LanIp {
+  $ips = Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+    Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" -and $_.PrefixOrigin -ne "WellKnown" }
+  foreach ($x in $ips) {
+    if ($x.IPAddress -match "^192\.168\.|^10\.|^172\.(1[6-9]|2\d|3[01])\.") { return $x.IPAddress }
+  }
+  if ($ips) { return @($ips)[0].IPAddress }
+  return ""
+}
+
+$lanIp = Get-LanIp
+$lanBase = if ($lanIp) { "http://${lanIp}:$port" } else { "" }
+
 function Say($t) { Write-Host $t }
 
 # ---------- 1. 服务在不在 ----------
@@ -105,18 +119,24 @@ function Write-Url($file, $url) {
 
 Write-Url "教师端.url" "$base/?role=teacher&token=$token"
 Write-Url "学生端.url" "$base/?role=student"
+if ($lanBase) { Write-Url "学生端-手机用.url" "$lanBase/?role=student" }
+
+$lanLine = if ($lanBase) { "· 学生用手机：浏览器打开 $lanBase/?role=student （或双击「学生端-手机用.url」），需与教师机同一 Wi-Fi" } else { "· 没探到局域网 IP，手机端暂不可用（连上 Wi-Fi 后重跑本脚本）" }
 
 $stamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
 $pw = @"
 ClassFlow 教师端口令：$used
 生成时间：$stamp
 服务地址：$base
+局域网地址：$(if($lanBase){$lanBase}else{"未探测到"})
 
 · 教师端：双击「教师端.url」（已带令牌，免输口令；令牌在服务重启后失效，重跑本脚本即可）
 · 学生端：双击「学生端.url」，让学生输学号 + 姓名
+$lanLine
+· 教材：教师端「③ 下发数字教材」选一章点下发；学生端点「打开教材」就地作答，已读人数实时可见
 · 换设备被拦：教师端「在场名单」里点该行的「重置」
 
-本文件与两个 .url 都含口令/令牌，只在本机用，已在 .gitignore 里，不要上传。
+本文件与几个 .url 都含口令/令牌，只在本机用，已在 .gitignore 里，不要上传。
 "@
 [IO.File]::WriteAllText((Join-Path $here "口令.txt"), $pw, (New-Object System.Text.UTF8Encoding($true)))
 
@@ -125,6 +145,7 @@ Say "口令：$used"
 Say "已生成："
 Say "  教师端.url   $base/?role=teacher&token=$($token.Substring(0,8))…"
 Say "  学生端.url   $base/?role=student"
+if ($lanBase) { Say "  学生端-手机用.url   $lanBase/?role=student" }
 Say "  口令.txt"
 
 if ($Open) {

@@ -1,0 +1,32 @@
+  ·     临时服务已启动（PORT=8801）
+  PASS  学生身份下发教材被拒（403 needAuth）
+  PASS  学生身份收起教材被拒（403）
+  PASS  教师口令换到令牌
+  PASS  不存在的章节被拒且给出可用章节
+  PASS  教师端能拿到章节清单（来自 embed/config.json）
+  PASS  章节清单含 id 与标题
+  PASS  下发第 5 章成功
+  PASS  学生端立刻看到当前章节
+  PASS  学生拿不到别人的打开明细（字段不下发）
+  PASS  章节地址是同源 /embed 路径
+  PASS  学生拿不到教师章节清单接口字段
+  PASS  同源能直接打开章节页（8787 /embed/）
+  PASS  章节页内容非空且含章节切换逻辑
+  PASS  章节页能读到 config.json
+  PASS  越出 embed 目录的路径被拒（403）
+  PASS  未加入的学号打开教材被拒
+  PASS  学生 01 正常加入并拿到票据
+  PASS  票据不符的「打开」被拒（防代刷）
+  PASS  本人带票据打开成功并计 1 人
+  PASS  同一人重复打开不重复计数
+  PASS  别的学号打开未下发章节被拒
+  PASS  学生看到「我已读过」与已读人数
+  PASS  其他学生看不到「我已读过」
+  PASS  教师端拿到打开明细（学号 + 时间）
+  PASS  导出含 chapter-opens.csv
+  PASS  CSV 表头与学号都在
+  PASS  教师收起教材成功
+  PASS  学生端教材卡片随之下线
+  PASS  清空本堂课会同时清掉已下发教材
+
+通过 29 项 / 失败 0 项

@@ -127,6 +127,17 @@
         </div>
       </div>
 
+      <div class="card">
+        <h2>③ 下发数字教材 <small>选一章 → 学生端点「打开教材」就地作答，打开人数实时统计</small></h2>
+        <div class="row">
+          <select id="chSelect" style="flex:1;min-width:220px"></select>
+          <button id="btnPushChapter">下发本章</button>
+          <button class="ghost" id="btnCloseChapter">收起教材</button>
+        </div>
+        <div id="chapterBox" style="margin-top:10px"><div class="empty">还没下发教材</div></div>
+        <p class="muted" style="margin:8px 0 0">章节列表读 <code>embed/config.json</code>：换教材/换章节只改那个文件，不改代码。</p>
+      </div>
+
       <div class="grid2">
         <div class="card">
           <h2>发布题目 <small>发布后学生端立即出现</small></h2>
@@ -201,6 +212,23 @@
     <div class="card">
       <h2>我的状态 <small id="hbTip">未开始心跳</small></h2>
       <p id="myStatus" class="muted">尚未加入</p>
+    </div>
+
+    <div class="card hide" id="chapterCard" style="border-color:var(--blue)">
+      <h2>数字教材 <small id="chTip">老师下发后这里会出现</small></h2>
+      <p id="chTitle" style="margin:4px 0 10px;font-size:15px"></p>
+      <button class="big" id="btnOpenChapter">打开教材（就地作答）</button>
+      <p class="muted" id="chOpenTip" style="margin:8px 0 0"></p>
+    </div>
+
+    <div class="card hide" id="chapterView">
+      <h2>正在看：<small id="chViewTitle"></small></h2>
+      <div class="row" style="margin-bottom:8px">
+        <button class="ghost" id="btnCloseView">收起教材</button>
+        <span class="muted">阅读中仍算在场；随堂题就在章节页里，答完不用跳页</span>
+      </div>
+      <iframe id="chFrame" title="数字教材章节" src="about:blank"
+        style="width:100%;height:72vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>
     </div>
 
     <div class="card hide" id="rollcallCard" style="border-color:var(--orange)">
@@ -320,6 +348,29 @@
         + " · 选项：" + q.options.map(function (tt, i) { return "ABCD"[i] + "." + tt; }).join("  ");
     }
 
+    // 数字教材
+    var cbs = $("chSelect");
+    if (cbs && state.chapters && cbs.options.length !== state.chapters.length) {
+      cbs.innerHTML = state.chapters.map(function (c) {
+        return '<option value="' + esc(c.id) + '">' + esc(c.id + " · " + c.title) + "</option>";
+      }).join("");
+    }
+    var cp = state.chapter;
+    if (!cp) {
+      $("chapterBox").innerHTML = '<div class="empty">还没下发教材（可下发：'
+        + (state.chapters || []).map(function (c) { return c.id; }).join(" / ") + '）</div>';
+    } else {
+      var opened = cp.opens || [];
+      var tailNames = opened.slice(-10).map(function (o) { return esc(String(o.student_id).slice(-4)); }).join("、");
+      $("chapterBox").innerHTML =
+        '<div class="row"><b>' + esc(cp.id + " · " + cp.title) + '</b>' +
+        '<span class="tag ok">已下发</span>' +
+        '<span class="muted">已打开 ' + cp.openedCount + ' / ' + cp.rosterSize + ' 人</span>' +
+        '<a class="link" href="' + esc(cp.url) + '" target="_blank">预览章节页</a></div>' +
+        '<p class="muted" style="margin:6px 0 0">' +
+        (opened.length ? "已读（学号尾号）：" + tailNames : "还没有学生打开") + "</p>";
+    }
+
     // 点名
     var rc = state.rollcall;
     if (!rc) {
@@ -382,6 +433,21 @@
       $("myStatus").textContent = "这台设备还没完成签到（若换了设备，请联系教师重置该学号）";
     } else {
       $("myStatus").textContent = "尚未加入";
+    }
+
+    // 教材卡片
+    var cp = state.chapter;
+    if (!cp) {
+      $("chapterCard").classList.add("hide");
+      $("chapterView").classList.add("hide");
+    } else {
+      $("chapterCard").classList.remove("hide");
+      $("chTitle").textContent = cp.title;
+      $("chTip").textContent = cp.id + " · 全班已打开 " + cp.openedCount + " / " + cp.rosterSize + " 人";
+      $("chOpenTip").textContent = cp.openedByMe
+        ? "已记录：你打开过本章"
+        : (me ? "点上方按钮打开，打开行为会计入本节课出勤旁证" : "请先加入课堂再打开");
+      $("btnOpenChapter").disabled = !me;
     }
 
     // 点名卡片
@@ -495,6 +561,22 @@
     });
     $("btnCloseDraw").addEventListener("click", function () { post("/api/rollcall/close", {}); });
 
+    $("btnPushChapter").addEventListener("click", function () {
+      var id = $("chSelect").value;
+      if (!id) { $("chapterBox").innerHTML = '<div class="banner bad">没有可选章节，检查 embed/config.json</div>'; return; }
+      post("/api/chapter", { chapter_id: id }).then(function (r) {
+        if (!r.ok) { $("chapterBox").innerHTML = '<div class="banner bad">' + esc(r.error) + "</div>"; return; }
+        $("chapterBox").innerHTML = '<div class="banner">已下发 ' + esc(r.chapter.id + " · " + r.chapter.title)
+          + "，学生端会出现「打开教材」</div>";
+      });
+    });
+    $("btnCloseChapter").addEventListener("click", function () {
+      if (!confirm("收起教材？学生端的教材卡片会消失，已打开的记录仍保留在导出里。")) return;
+      post("/api/chapter/close", {}).then(function (r) {
+        $("chapterBox").innerHTML = r.ok ? '<div class="empty">已收起</div>' : ("<div class=\"banner bad\">" + esc(r.error) + "</div>");
+      });
+    });
+
     $("btnExport").addEventListener("click", function () {
       $("exportOut").textContent = "正在生成…";
       post("/api/export", {}).then(function (r) {
@@ -547,6 +629,25 @@
       });
     });
 
+    // 教材：打开要带本机票据，服务端据此记「谁读了本章」
+    $("btnOpenChapter").addEventListener("click", function () {
+      if (!mySid) { $("chOpenTip").textContent = "请先加入课堂"; return; }
+      if (!state || !state.chapter) return;
+      var cp = state.chapter;
+      post("/api/chapter/open", { student_id: mySid, chapter_id: cp.id, ticket: ticketFor(mySid) }).then(function (r) {
+        if (!r.ok) { $("chOpenTip").textContent = "打开失败：" + r.error; return; }
+        $("chOpenTip").textContent = "已记录，正在加载教材…";
+        $("chViewTitle").textContent = cp.title;
+        $("chFrame").src = cp.url + "&sid=" + encodeURIComponent(mySid);
+        $("chapterView").classList.remove("hide");
+        $("chapterView").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    $("btnCloseView").addEventListener("click", function () {
+      $("chapterView").classList.add("hide");
+      $("chFrame").src = "about:blank";
+    });
+
     $("stuOpts").addEventListener("click", function (e) {
       var btn = e.target.closest("[data-choice]");
       if (!btn) return;
@@ -571,7 +672,13 @@
     function beat() {
       if (!mySid) return;
       post("/api/hb", { student_id: mySid, ticket: ticketFor(mySid) }).then(function (r) {
-        if (!r.ok) { $("hbTip").textContent = "心跳被拒：" + r.error; return; }
+        if (!r.ok) {
+          // 带了 ?sid= 但还没点「加入并签到」时会走到这里：不当成故障，只提示先签到
+          $("hbTip").textContent = /加入课堂/.test(String(r.error || ""))
+            ? "等待加入（先点「加入并签到」）"
+            : ("心跳被拒：" + r.error);
+          return;
+        }
         $("hbTip").textContent = "心跳正常 · 在场 " + mmss(r.dwell_ms || 0);
       }).catch(function () { $("hbTip").textContent = "心跳失败（网络或服务已停）"; });
     }
