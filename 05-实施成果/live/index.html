@@ -138,6 +138,21 @@
         <p class="muted" style="margin:8px 0 0">章节列表读 <code>embed/config.json</code>：换教材/换章节只改那个文件，不改代码。</p>
       </div>
 
+      <div class="card">
+        <h2>④ 下发资料 <small>PDF / PPT / Word / 图片 / 压缩包，或任意网址；学生端点开即看</small></h2>
+        <div class="row">
+          <input id="matFile" type="file" style="flex:1;min-width:220px">
+          <button id="btnUploadMat">上传并发给学生</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="matName" placeholder="链接名称，如：第 6 章拓展阅读" style="width:240px">
+          <input id="matUrl" placeholder="https://…（网盘 / 教材站 / 视频）" style="flex:1;min-width:220px">
+          <button class="ghost" id="btnLinkMat">下发链接</button>
+        </div>
+        <div id="matBox" style="margin-top:10px"><div class="empty">还没下发资料</div></div>
+        <p class="muted" style="margin:8px 0 0">单个文件上限 12 MB，存在 <code>live/data/materials/</code>（不入库）；更大的文件传网盘后用「下发链接」。</p>
+      </div>
+
       <div class="grid2">
         <div class="card">
           <h2>发布题目 <small>发布后学生端立即出现</small></h2>
@@ -229,6 +244,11 @@
       </div>
       <iframe id="chFrame" title="数字教材章节" src="about:blank"
         style="width:100%;height:72vh;border:1px solid var(--line);border-radius:8px;background:#fff"></iframe>
+    </div>
+
+    <div class="card hide" id="matCard">
+      <h2>课堂资料 <small id="matTip">老师下发后这里会出现</small></h2>
+      <div id="matList"></div>
     </div>
 
     <div class="card hide" id="rollcallCard" style="border-color:var(--orange)">
@@ -371,6 +391,21 @@
         (opened.length ? "已读（学号尾号）：" + tailNames : "还没有学生打开") + "</p>";
     }
 
+    // 资料
+    var ms = state.materials || [];
+    if (!ms.length) {
+      $("matBox").innerHTML = '<div class="empty">还没下发资料</div>';
+    } else {
+      $("matBox").innerHTML = '<table><thead><tr><th>名称</th><th>类型</th><th>大小</th><th>时间</th><th></th></tr></thead><tbody>' +
+        ms.map(function (m) {
+          return '<tr><td><a class="link" href="' + esc(m.url) + '" target="_blank">' + esc(m.name) + "</a></td>" +
+            "<td>" + (m.kind === "link" ? "链接" : "文件") + "</td>" +
+            "<td>" + (m.size ? Math.round(m.size / 1024) + " KB" : "—") + "</td>" +
+            "<td>" + esc((m.at || "").slice(11, 19)) + "</td>" +
+            '<td><button class="ghost" data-matdel="' + esc(m.id) + '" style="padding:2px 8px">移除</button></td></tr>';
+        }).join("") + "</tbody></table>";
+    }
+
     // 点名
     var rc = state.rollcall;
     if (!rc) {
@@ -448,6 +483,21 @@
         ? "已记录：你打开过本章"
         : (me ? "点上方按钮打开，打开行为会计入本节课出勤旁证" : "请先加入课堂再打开");
       $("btnOpenChapter").disabled = !me;
+    }
+
+    // 课堂资料
+    var ms = state.materials || [];
+    if (!ms.length) {
+      $("matCard").classList.add("hide");
+    } else {
+      $("matCard").classList.remove("hide");
+      $("matTip").textContent = "共 " + ms.length + " 份 · 点名称即可打开或下载";
+      $("matList").innerHTML = ms.map(function (m) {
+        return '<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)">' +
+          '<a class="link" href="' + esc(m.url) + '" target="_blank">' + esc(m.name) + "</a>" +
+          '<span class="muted">' + (m.kind === "link" ? "链接" : "文件") +
+          (m.size ? " · " + Math.round(m.size / 1024) + " KB" : "") + "</span></div>";
+      }).join("");
     }
 
     // 点名卡片
@@ -574,6 +624,42 @@
       if (!confirm("收起教材？学生端的教材卡片会消失，已打开的记录仍保留在导出里。")) return;
       post("/api/chapter/close", {}).then(function (r) {
         $("chapterBox").innerHTML = r.ok ? '<div class="empty">已收起</div>' : ("<div class=\"banner bad\">" + esc(r.error) + "</div>");
+      });
+    });
+
+    // 资料：上传走原始二进制，链接走 JSON
+    $("btnUploadMat").addEventListener("click", function () {
+      var f = $("matFile").files && $("matFile").files[0];
+      if (!f) { $("matBox").innerHTML = '<div class="banner bad">先选一个文件</div>'; return; }
+      if (f.size > 12 * 1024 * 1024) { $("matBox").innerHTML = '<div class="banner bad">文件超过 12 MB，请改用「下发链接」</div>'; return; }
+      $("matBox").innerHTML = '<div class="banner">正在上传 ' + esc(f.name) + " …</div>";
+      fetch("/api/material/upload?name=" + encodeURIComponent(f.name), {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", "X-CF-Teacher": TOKEN },
+        body: f
+      }).then(function (r) { return r.json().catch(function () { return { ok: false, error: "服务端返回异常" }; }); })
+        .then(function (r) {
+          if (!r.ok) { $("matBox").innerHTML = '<div class="banner bad">' + esc(r.error) + "</div>"; return; }
+          $("matFile").value = "";
+          connect();
+        });
+    });
+
+    $("btnLinkMat").addEventListener("click", function () {
+      post("/api/material", { name: $("matName").value, url: $("matUrl").value }).then(function (r) {
+        if (!r.ok) { $("matBox").innerHTML = '<div class="banner bad">' + esc(r.error) + "</div>"; return; }
+        $("matName").value = ""; $("matUrl").value = "";
+        connect();
+      });
+    });
+
+    $("matBox").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-matdel]");
+      if (!b) return;
+      if (!confirm("移除这份资料？学生端会立刻看不到。")) return;
+      post("/api/material/remove", { id: b.getAttribute("data-matdel") }).then(function (r) {
+        if (!r.ok) { alert(r.error); return; }
+        connect();
       });
     });
 

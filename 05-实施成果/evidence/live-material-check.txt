@@ -1,0 +1,25 @@
+  ·     临时服务已启动（PORT=8802）
+  PASS  学生身份上传被拒（403）
+  PASS  学生身份下发链接被拒（403）
+  PASS  教师口令换到令牌
+  PASS  上传 PDF 成功
+  PASS  中文文件名保留
+  PASS  体积记录正确
+  PASS  落盘地址带编号前缀
+  PASS  路径穿越的文件名被剥成纯文件名
+  PASS  空文件被拒
+  PASS  下发外部链接成功
+  PASS  非 http(s) 链接被拒（挡 javascript:）
+  PASS  链接缺名称被拒
+  PASS  学生端看到 3 份资料（2 文件 + 1 链接）
+  PASS  资料项字段齐（id/name/url）
+  PASS  学生不带令牌也能下载文件
+  PASS  PDF 的 Content-Type 正确
+  PASS  越出 materials 目录被拒
+  PASS  导出含 materials.json
+  PASS  移除链接成功
+  PASS  移除后学生端剩 2 份（两份文件仍在）
+  PASS  移除不存在的资料被拒
+  PASS  清空本堂课会清掉资料清单
+
+通过 22 项 / 失败 0 项

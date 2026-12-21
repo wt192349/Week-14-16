@@ -300,4 +300,9 @@ node build-embed.cjs --chapter ch05   # 只生成一章
 
 学生用手机：服务默认监听 `0.0.0.0`，启动时打印 `http://<局域网IP>:8787/?role=student`，同 Wi-Fi 直接输；`99-一键入口` 会额外生成「学生端-手机用.url」。自测 `node live/test-chapter.cjs`（29 条），操作说明见 `07-部署交付.md` §7.4.6。
 
+### 9.3 课上发其他文件（PDF / PPT / 图片 / 链接）
+
+教师端「④ 下发资料」：≤12 MB 的文件直接上传（存 `live/data/materials/`，不入库），大文件或网盘/教材站链接用「下发链接」（只收 `http(s)://`）。学生端「课堂资料」卡片列出全部资料，点名称即打开或下载；同源 `GET /materials/<文件>` 不需要令牌，否则学生手机端打不开。
+
+导出多一个 `materials.json` 清单。删掉某份资料点列表里的「移除」，文件型会连同本机文件一起删。自测 `node live/test-material.cjs`（22 条），说明见 `07-部署交付.md` §7.4.7。
 地址口径见 `07-部署交付.md` §7.4.5：文档与人看网页版用 `.../blob/main/classflow-cloud.js`，页面加载必须用 `.../raw.githubusercontent.com/.../classflow-cloud.js`。

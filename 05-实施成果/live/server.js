@@ -33,6 +33,8 @@ const os = require("os");
 
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, "data");
+const MAT_DIR = path.join(DATA_DIR, "materials");   // 教师上传的课堂资料，已被 .gitignore 排除
+const MAT_MAX = 12 * 1024 * 1024;                   // 单个文件上限 12 MB
 const EMBED_DIR = path.join(ROOT, "..", "embed");
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.CF_HOST || "0.0.0.0";   // 绑全网卡：学生用手机扫同一个局域网地址即可打开
@@ -100,6 +102,8 @@ const state = {
   rollcall: null,       // {id, student_id, issued_at, deadline, ack_at, state}
   rollcalls: [],        // 历史 {id, student_id, state, issued_at, ack_at, ms}
   chapter: null,        // 已下发教材 {id, title, at, opens:[{student_id, at}]}
+  materials: [],        // 课堂资料 {id, name, kind:"file"|"link", url, size, at}
+  materialSeq: 0,
   risks: [],            // {at, type, sid_tail, detail}
   authFails: 0,
   seq: { danmaku: 0, question: 0, answer: 0, rollcall: 0 },
@@ -480,6 +484,59 @@ function openChapter(body) {
   return { ok: true, opened: state.chapter.opens.length, total: state.roster.length };
 }
 
+/* ------------------------------ 课堂资料（上传文件 / 外部链接） ------------------------------ */
+
+/** 文件名只留安全字符：去掉路径分隔符与控制字符，中文保留 */
+function safeFileName(s) {
+  const base = String(s || "").split(/[\\/]/).pop() || "";
+  const cleaned = base.replace(/[\u0000-\u001f<>:"|?*]/g, "").replace(/^\.+/, "").trim();
+  return cleaned.slice(0, 120) || ("资料-" + Date.now());
+}
+
+function nextMaterialId() {
+  state.materialSeq += 1;
+  return "M" + idNum(state.materialSeq);
+}
+
+/** 下发一个外部链接（PPT 网盘、真实教材站、视频等都可以） */
+function addMaterialLink(body) {
+  const name = String(body.name || "").trim().slice(0, 120);
+  const url = String(body.url || "").trim();
+  if (!name) return { ok: false, error: "请填资料名称" };
+  if (!/^https?:\/\//i.test(url)) return { ok: false, error: "链接需以 http:// 或 https:// 开头" };
+  const item = { id: nextMaterialId(), name: name, kind: "link", url: url, size: 0, at: nowISO() };
+  state.materials.push(item);
+  risk("MATERIAL_ADD", "", "下发链接 " + name);
+  return { ok: true, material: item };
+}
+
+function addMaterialFile(buf, rawName) {
+  if (!buf || !buf.length) return { ok: false, error: "文件是空的" };
+  if (buf.length > MAT_MAX) return { ok: false, error: "文件超过 12 MB，请改用链接下发" };
+  const name = safeFileName(rawName);
+  const id = nextMaterialId();
+  fs.mkdirSync(MAT_DIR, { recursive: true });
+  const stored = id + "-" + name;
+  fs.writeFileSync(path.join(MAT_DIR, stored), buf);
+  const item = { id: id, name: name, kind: "file", url: "/materials/" + encodeURIComponent(stored), size: buf.length, at: nowISO() };
+  state.materials.push(item);
+  risk("MATERIAL_ADD", "", "上传文件 " + name + "（" + buf.length + " B）");
+  return { ok: true, material: item };
+}
+
+function removeMaterial(body) {
+  const id = String(body.id || "").trim();
+  const i = state.materials.findIndex((m) => m.id === id);
+  if (i < 0) return { ok: false, error: "没有这份资料" };
+  const item = state.materials.splice(i, 1)[0];
+  if (item.kind === "file") {
+    const stored = decodeURIComponent(String(item.url).replace(/^\/materials\//, ""));
+    try { fs.unlinkSync(path.join(MAT_DIR, safeFileName(stored))); } catch (e) { /* 删不掉不影响列表 */ }
+  }
+  risk("MATERIAL_REMOVE", "", "移除资料 " + item.name);
+  return { ok: true, id: id };
+}
+
 function sweep() {
   const now = Date.now();
   Object.keys(state.attendance).forEach((sid) => {
@@ -595,6 +652,13 @@ function exportArchive() {
     written.push({ file: "chapter-opens.csv", bytes: Buffer.byteLength(csv, "utf8"), url: "/data/" + state.classroomId + "/chapter-opens.csv" });
   }
   fs.writeFileSync(path.join(dir, "state.json"), JSON.stringify(publicState(true), null, 2), "utf8");
+
+  // 课堂资料清单（不含文件本体：文件在 data/materials/，不随导出复制）
+  if (state.materials.length) {
+    const mat = state.materials.map((m) => ({ id: m.id, name: m.name, kind: m.kind, size: m.size, url: m.url, at: m.at }));
+    fs.writeFileSync(path.join(dir, "materials.json"), JSON.stringify(mat, null, 2), "utf8");
+    written.push({ file: "materials.json", bytes: Buffer.byteLength(JSON.stringify(mat, null, 2), "utf8"), url: "/data/" + state.classroomId + "/materials.json" });
+  }
   return { ok: true, dir: dir, files: written, counts: built.counts, meta: built.meta };
 }
 
@@ -644,6 +708,8 @@ function publicState(asTeacher, meSid) {
       : null,
     chapters: asTeacher ? TEXTBOOK.chapters : undefined,
     textbookTitle: TEXTBOOK.title,
+    // 课堂资料：两份视图都下发（学生要能点开），格式已收敛，不泄露学号
+    materials: state.materials.map((m) => ({ id: m.id, name: m.name, kind: m.kind, url: m.url, size: m.size, at: m.at })),
   };
 
   if (asTeacher) {
@@ -680,6 +746,12 @@ const MIME = {
   ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8",
   ".jsonl": "application/x-ndjson; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+  ".pdf": "application/pdf", ".mp4": "video/mp4",
+  ".doc": "application/msword", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".ppt": "application/vnd.ms-powerpoint", ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".xls": "application/vnd.ms-excel", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".zip": "application/zip",
 };
 
 function send(res, code, body, type) {
@@ -699,6 +771,21 @@ function readBody(req) {
       if (!raw) return resolve({});
       try { resolve(JSON.parse(raw)); } catch (e) { reject(new Error("JSON 解析失败")); }
     });
+    req.on("error", reject);
+  });
+}
+
+/** 读原始二进制（上传资料用），超上限直接断掉 */
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let n = 0;
+    req.on("data", (c) => {
+      n += c.length;
+      if (n > limit) { reject(new Error("文件超过 " + Math.round(limit / 1024 / 1024) + " MB 上限")); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
@@ -772,13 +859,24 @@ const server = http.createServer(async (req, res) => {
     return sendJSON(res, 200, publicState(teacher, String(u.searchParams.get("sid") || "")));
   }
 
+  // 上传课堂资料：原始二进制上传，零依赖、不解析 multipart
+  if (p === "/api/material/upload" && req.method === "POST") {
+    if (!guardTeacher(req, res, u, p)) return;
+    let buf;
+    try { buf = await readRaw(req, MAT_MAX); }
+    catch (e) { return sendJSON(res, 400, { ok: false, error: e.message }); }
+    const out = addMaterialFile(buf, u.searchParams.get("name") || "");
+    if (out.ok !== false) broadcast();
+    return sendJSON(res, out.ok === false ? 400 : 200, out);
+  }
+
   if (p.indexOf("/api/") === 0 && req.method === "POST") {
     let body;
     try { body = await readBody(req); }
     catch (e) { return sendJSON(res, 400, { ok: false, error: e.message }); }
 
     // 教师专属动作
-    const teacherOnly = ["/api/roster", "/api/question", "/api/attendance", "/api/export", "/api/reset", "/api/draw", "/api/rollcall/close", "/api/unlock", "/api/chapter", "/api/chapter/close"];
+    const teacherOnly = ["/api/roster", "/api/question", "/api/attendance", "/api/export", "/api/reset", "/api/draw", "/api/rollcall/close", "/api/unlock", "/api/chapter", "/api/chapter/close", "/api/material", "/api/material/remove"];
     if (teacherOnly.indexOf(p) >= 0 && !guardTeacher(req, res, u, p)) return;
 
     let out;
@@ -825,12 +923,16 @@ const server = http.createServer(async (req, res) => {
       } else if (p === "/api/chapter") out = dispatchChapter(body);
       else if (p === "/api/chapter/close") out = closeChapter();
       else if (p === "/api/chapter/open") out = openChapter(body);
+      else if (p === "/api/material") out = addMaterialLink(body);
+      else if (p === "/api/material/remove") out = removeMaterial(body);
       else if (p === "/api/export") out = exportArchive();
       else if (p === "/api/reset") {
         state.roster = []; state.attendance = {}; state.danmaku = [];
         state.questions = []; state.answers = []; state.activeQuestionId = null;
         state.rollcall = null; state.rollcalls = []; state.risks = []; state.authFails = 0;
         state.chapter = null;
+        state.materials = []; state.materialSeq = 0;
+        try { fs.rmSync(MAT_DIR, { recursive: true, force: true }); } catch (e) { /* 目录不存在也无所谓 */ }
         state.seq = { danmaku: 0, question: 0, answer: 0, rollcall: 0 };
         out = { ok: true };
       } else out = { ok: false, error: "未知接口" };
@@ -839,6 +941,15 @@ const server = http.createServer(async (req, res) => {
     }
     if (out.ok !== false) broadcast();
     return sendJSON(res, out.ok === false ? 400 : 200, out);
+  }
+
+  // 课堂资料下载：学生要能直接点开，所以不对学生设令牌；只允许读 materials 目录、只读 GET
+  if (p.indexOf("/materials/") === 0) {
+    if (req.method !== "GET") return send(res, 405, "method not allowed", "text/plain; charset=utf-8");
+    const rel = decodeURIComponent(p.replace(/^\/materials\//, ""));
+    const target = path.normalize(path.join(MAT_DIR, safeFileName(rel)));
+    if (target.indexOf(MAT_DIR) !== 0) return send(res, 403, "forbidden", "text/plain; charset=utf-8");
+    return serveFile(res, target);
   }
 
   // 教材静态资源走同一个端口：学生端 iframe 与章节页同源，postMessage 校验才通得过

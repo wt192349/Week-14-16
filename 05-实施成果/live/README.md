@@ -49,6 +49,8 @@ questions.json   题目与选项
 answers.csv      答卷（question_id,seq,choice,created_at）
 meta.json        元信息（schemaVersion、counts、归档时间）
 state.json       整堂课的快照（额外，便于复核）
+materials.json   课堂资料清单（仅在当堂发过资料时生成）
+chapter-opens.csv 教材打开明细（仅在当堂下发过教材时生成）
 ```
 
 也可直接从浏览器取：`http://localhost:8787/data/<课堂号>/attendance.csv`。
@@ -64,11 +66,15 @@ state.json       整堂课的快照（额外，便于复核）
 | POST | `/api/danmaku` | `{student_id,text}` ≤60 字 |
 | POST | `/api/question` | `{stem,options[],answer}` 发布即成为当前题 |
 | POST | `/api/answer` | `{student_id,question_id,choice}` 同人重复提交按最后一次 |
-| POST | `/api/export` | 生成六文件并落盘（下发过教材时多一个 `chapter-opens.csv`） |
+| POST | `/api/export` | 生成六文件并落盘（下发过教材多 `chapter-opens.csv`，发过资料多 `materials.json`） |
 | POST | `/api/chapter` | 教师 `{chapter_id}` 下发一章（章节须在 `embed/config.json` 里） |
 | POST | `/api/chapter/close` | 教师收起教材（已读记录保留） |
 | POST | `/api/chapter/open` | 学生 `{student_id,chapter_id,ticket}` 上报「我打开了本章」，同人不重复计数 |
 | GET | `/embed/<文件>` | 同源静态：章节页 `chapter-demo.html`、组件 `quiz.html`、`config.json` |
+| POST | `/api/material` | 教师 `{name,url}` 下发链接（仅 http/https） |
+| POST | `/api/material/upload?name=…` | 教师原始二进制上传资料，≤12 MB |
+| POST | `/api/material/remove` | 教师 `{id}` 移除资料 |
+| GET | `/materials/<文件>` | 学生下载/预览资料（同源只读，不需令牌） |
 | POST | `/api/reset` | 清空本堂课 |
 
 ## 五、边界（写清楚，避免误解）

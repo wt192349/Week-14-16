@@ -3,6 +3,25 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号沿用课程项目的阶段划分。
 每条记录四项：改动文件 / 改动原因 / 验证命令 / 验证结果。Date 为实际改动日期。
 
+## [0.14.0] - 2026-12-21 —— 课堂资料下发（上传文件 / 外部链接）
+
+教材下发之后补齐另一半：老师课上要发的 PPT、讲义、示例图片、网盘链接，不必再改配置。
+
+### Added
+- `05-实施成果/live/server.js`（1001 行）：新增 `POST /api/material`（下发链接，仅 http/https）、`POST /api/material/upload`（原始二进制上传，≤12 MB，零 multipart）、`POST /api/material/remove`（移除并删落盘文件）、`GET /materials/<文件>`（同源只读，学生不带令牌可下载）；`publicState()` 下发 `materials`；导出多写 `materials.json`；`reset` 连同 `data/materials/` 一起清掉；MIME 扩到 pdf/docx/pptx/xlsx/zip/mp4/jpg
+  - 改动原因：教材只能发 `embed/config.json` 里那两章的仿真页，老师手里现成的 PDF/PPT 发不出去
+  - 验证命令：`node 05-实施成果/live/test-material.cjs`
+  - 验证结果：通过 22 项 / 失败 0 项（原始输出 `evidence/live-material-check.txt`）
+- `05-实施成果/live/index.html`（789 行）：教师端「④ 下发资料」（选文件上传 / 名称+URL 下发链接 / 列表带大小与移除）；学生端「课堂资料」卡片
+- `05-实施成果/live/test-material.cjs`（142 行，22 断言）：越权 403、中文名保留、路径穿越剥名、空文件拒、`javascript:` 链接拒、学生无令牌下载、目录穿越 403、导出清单、移除与清空连带
+
+### Changed
+- `03-总体设计.md` §3.5.5 接口 20 → 23；`06-测试报告.md` 新增记录 11；`07-部署交付.md` 新增 §7.4.7（换教材 / 改正文 / 发其他文件三件事分开写）；`05-实施成果/README.md` 增 §9.3；`live/README.md` 接口与产物表；根 `README.md` 自测命令
+
+### Known limits
+- 资料没有"谁下载了"的留痕（教材有打开记录，资料没有，属有意取舍，见 D7 §7.4.7）
+- 12 MB 上限之外没有断点续传，超大文件需先传网盘再发链接
+- `data/materials/` 没有定期清理策略，长时间使用需手工清
 ## [0.13.0] - 2026-12-21 —— 教材下发进课堂（教师选章 → 学生端打开 → 已读留痕 → 导出）
 
 方向 4 从"章节页里能做题"推进到"课堂上能把这一章发给全班、并知道谁打开了"。
