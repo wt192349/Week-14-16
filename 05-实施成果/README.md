@@ -13,6 +13,13 @@
 05-实施成果/
 ├── README.md                 # 本文件：接入方式、改动点、验收清单、实测证据
 ├── demo/index.html           # 静态演示页：A1 校验 / A4 统计 / A5 归档 / 随机点名
+├── embed/                    # 教材内嵌组件（方向 4）
+│   ├── quiz.html             # 组件本体：收 cf:quiz_open、发 cf:quiz_submit、收 cf:quiz_result
+│   ├── chapter-demo.html     # 仿真章节页 + 浮层 + 可复制的注入片段（BEGIN/END）
+│   ├── dev-server.js         # 零依赖静态服务（8788），file:// 会拦掉 postMessage 故必须走 http
+│   ├── mobile-preview.html   # 375×812 固定视口预览
+│   ├── selftest.html         # 协议自测：8 条断言
+│   └── README.md             # 启动、协议表、接真教材页四步、边界
 ├── live/                     # 可交互的课堂原型（Node 单进程 + 双窗口）★ 现场演示用这个
 │   ├── server.js             # 状态中枢 + SSE 实时推送 + 六文件导出落盘（零依赖）
 │   ├── index.html            # 同页双角色：?role=teacher / ?role=student
@@ -149,7 +156,7 @@ A1 面板还有「载入班级名单（75 人）」按钮：载入 `tests/fixtur
 | --- | --- | --- |
 | 与真实仓库副本的合并 | 18 处定点改动已合并进仓库根目录的 `classflow.js`，`node --check` 双文件 exit 0，运行级自检 6/6、回归 48/48 通过（见 `05-实施成果.md` §2.4） | 主文件层面已落地；剩余缺口是站点整页的云端链路实测 |
 | A3 教师身份 | 仅完成设计（D4 §4.4.2），代码未改 | 不计入本次两项改进，不影响 16 分主体 |
-| 教材嵌入（方向 4） | 仅完成设计（D4 §4.3.1） | 若 Week 15 时间不足，按 D1 R4 触发 go/no-go 放弃 G3 |
+| 教材嵌入（方向 4） | **已实施**：`embed/`（组件 + 注入片段 + 自测 8/8），见 §九与 D6 记录 8 | 真教材页验证用课程仓库本地副本，本仓库只放仿真章节页 |
 | 归档的实际提交 | `putOnlineTo()` + `archiveBatch()` 代码已按核对后的签名写好，未在真实仓库上跑通 | 入仓"最后一公里"待接，需一次真实 PAT 与提交验证 |
 
 **这不是成品，是"逻辑层可验证、界面层待接入"的中间态。** 之所以先做这一层：接口参数还没和源码核对（D3 §3.6），贸然改 `classflow.js` 会有返工；而这三个模块的输入输出已按 D4 的字段规范定死，核对后接入只是替换函数体，不会再动逻辑。
@@ -198,3 +205,26 @@ node server.js          # 或双击「启动课堂.cmd」
 | 角色隔离 | `/api/state?role=` | 教师端可见正确答案与学号，学生端两者均为 `null` |
 
 边界：状态在内存（进程停即清）、只监听 `127.0.0.1`（手机扫码不可用）、无账号体系。详见 `live/README.md` 第五节，部署与演示脚本见 `07-部署交付.md` §7.4.2。
+
+## 九、教材内嵌组件实测（`embed/`，方向 4）
+
+`live/` 解决"课堂里能互动"，`embed/` 解决"教材里就地练"。组件跑在 iframe 里，章节页只加一个按钮和一段注入脚本，不改 `app.js`、不改正文。
+
+```powershell
+cd 05-实施成果\embed
+node dev-server.js      # 必须走 http：file:// 下 origin 是 "null"，postMessage 会被白名单拦掉
+# http://localhost:8788/chapter-demo.html?auto=1   自动演一遍
+# http://localhost:8788/selftest.html              协议自测，应显示通过 8 项
+# http://localhost:8788/mobile-preview.html        375px 预览
+```
+
+| 能力 | 实测（原始输出 `evidence/embed-selftest.txt`） |
+| --- | --- |
+| 握手与发题 | 组件发 `cf:quiz_ready`，父页收到后才下发 `cf:quiz_open`；题干四选项正确渲染 |
+| 作答上行 | 点 C 提交 → 父页收到 `{"id":"Q1","choice":"C"}` |
+| 判定回执 | 父页回 `{correct:false,answer:"A"}` → 显示「回答错误（正确答案 A）」，四选项禁用 |
+| 三道防线 | 伪造 origin、origin 对但 source 不对、非白名单 type，三种消息全部被丢弃 |
+| 375px 兼容 | 无横向滚动，选项触控高 46px（NFR-07 要求 ≥40） |
+| 真教材页 | 在课程仓库 `html教材/ch05.html`（第 5 章）本地副本注入同一片段，浮层与真页面样式共存，完成作答与判定（`evidence/embed-real-ch05.png`） |
+
+边界：组件不判分、不存证（判定在父页，生产环境应在服务端）；未做多题切换、倒计时、成绩回传；真教材页验证在本地副本完成，仓库内不放教材正文。

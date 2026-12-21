@@ -1,0 +1,12 @@
+== 教材嵌入协议自测（2026-12-21T12:25:36.276Z）==
+PASS ① 组件就绪向父页发 cf:quiz_ready
+PASS ② 父页下发 cf:quiz_open 后题干正确渲染 → 构件自测：档案鉴定工作的核心是（　）。
+PASS ③ 非白名单 origin 的消息被丢弃（题干未被改写）
+PASS ④ source 非父页窗口的消息被丢弃
+PASS ⑤ 非白名单 type 被静默丢弃
+PASS ⑥ 组件向父页发 cf:quiz_submit，payload={"id":"Q1","choice":"C"}
+PASS ⑦ 回执后显示「已提交 · 回答错误（正确答案 A）」，四选项已禁用=true
+PASS ⑧ 375px 无横向滚动=true，选项触控高度=46px(≥40)
+
+通过 8 项 / 失败 0 项 / 全部通过 ✓
+UA: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0

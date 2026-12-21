@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>教材嵌入协议自测</title>
+<style>
+  body { font: 14px/1.7 Consolas, "Microsoft YaHei", monospace; padding: 18px; background:#0f172a; color:#e2e8f0; }
+  h1 { font-size: 16px; margin: 0 0 12px; color:#93c5fd; }
+  pre { white-space: pre-wrap; margin: 0; }
+  .pass { color:#4ade80; } .fail { color:#f87171; } .info { color:#94a3b8; }
+  #stage { position:absolute; left:-9999px; width:420px; height:320px; }
+</style>
+</head>
+<body>
+<h1>教材嵌入协议自测（TC-13 / TC-14）</h1>
+<pre id="out">running…</pre>
+<div id="stage"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var out = [];
+  var frames = [];
+  function log(cls, text) { out.push('<span class="' + cls + '">' + text + "</span>"); }
+  function flush() { document.getElementById("out").innerHTML = out.join("\n"); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  var QUESTION = { id: "Q1", stem: "构件自测：档案鉴定工作的核心是（　）。",
+                   options: ["判定档案价值、确定保管期限", "编制检索工具", "修复破损档案", "全文数字化扫描"],
+                   answer: "A" };
+
+  function newFrame(url) {
+    var f = document.createElement("iframe");
+    f.src = url;
+    f.id = "f" + frames.length;
+    document.getElementById("stage").appendChild(f);
+    frames.push(f);
+    return f;
+  }
+
+  function waitReady(frame, ms) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, ms || 3000);
+      function onMsg(e) {
+        if (e.source !== frame.contentWindow) { return; }
+        if ((e.data || {}).type !== "cf:quiz_ready") { return; }
+        done = true; clearTimeout(timer);
+        window.removeEventListener("message", onMsg);
+        resolve(true);
+      }
+      window.addEventListener("message", onMsg);
+    });
+  }
+
+  function stemOf(frame) {
+    try { return frame.contentDocument.getElementById("stem").textContent; } catch (e) { return "(读不到)"; }
+  }
+  function tipOf(frame) {
+    try { return frame.contentDocument.getElementById("tip").textContent; } catch (e) { return "(读不到)"; }
+  }
+
+  async function run() {
+    /* ---- 用例 1：握手 + 下发题目 ---- */
+    var f = newFrame("quiz.html?classroom=8306");
+    var okReady = await waitReady(f, 4000);
+    log(okReady ? "pass" : "fail", (okReady ? "PASS" : "FAIL") + " ① 组件就绪向父页发 cf:quiz_ready");
+    await sleep(100);
+
+    f.contentWindow.postMessage({ type: "cf:quiz_open", payload: QUESTION }, location.origin);
+    await sleep(180);
+    var s1 = stemOf(f);
+    log(s1 === QUESTION.stem ? "pass" : "fail",
+        (s1 === QUESTION.stem ? "PASS" : "FAIL") + " ② 父页下发 cf:quiz_open 后题干正确渲染 → " + s1);
+
+    /* ---- 用例 2：伪造 origin 的消息必须被丢弃 ---- */
+    f.contentWindow.dispatchEvent(new MessageEvent("message", {
+      data: { type: "cf:quiz_open", payload: { id: "X", stem: "伪造题目", options: ["甲", "乙"] } },
+      origin: "https://evil.example"
+    }));
+    await sleep(150);
+    var s2 = stemOf(f);
+    log(s2 === QUESTION.stem ? "pass" : "fail",
+        (s2 === QUESTION.stem ? "PASS" : "FAIL") + " ③ 非白名单 origin 的消息被丢弃（题干未被改写）");
+
+    /* ---- 用例 3：origin 对但 source 不是父页，也必须丢弃 ---- */
+    f.contentWindow.dispatchEvent(new MessageEvent("message", {
+      data: { type: "cf:quiz_open", payload: { id: "Y", stem: "来源不明题目", options: ["甲", "乙"] } },
+      origin: location.origin
+    }));
+    await sleep(150);
+    var s3 = stemOf(f);
+    log(s3 === QUESTION.stem ? "pass" : "fail",
+        (s3 === QUESTION.stem ? "PASS" : "FAIL") + " ④ source 非父页窗口的消息被丢弃");
+
+    /* ---- 用例 4：非白名单 type 被丢弃且不报错 ---- */
+    f.contentWindow.postMessage({ type: "cf:evil", payload: { stem: "恶意" } }, location.origin);
+    f.contentWindow.postMessage({ type: "cf:quiz_open_x", payload: {} }, location.origin);
+    await sleep(150);
+    var s4 = stemOf(f);
+    log(s4 === QUESTION.stem ? "pass" : "fail",
+        (s4 === QUESTION.stem ? "PASS" : "FAIL") + " ⑤ 非白名单 type 被静默丢弃");
+
+    /* ---- 用例 5：学生在组件内点选 → 父页收到 cf:quiz_submit ---- */
+    var got = null;
+    window.addEventListener("message", function onSub(e) {
+      if (e.source !== f.contentWindow) { return; }
+      var m = e.data || {};
+      if (m.type !== "cf:quiz_submit") { return; }
+      got = m.payload || {};
+      // 模拟教师端判定（真实环境由课堂接口返回）
+      var correct = got.choice === QUESTION.answer;
+      f.contentWindow.postMessage(
+        { type: "cf:quiz_result", payload: { correct: correct, answer: QUESTION.answer } },
+        location.origin
+      );
+      window.removeEventListener("message", onSub);
+    });
+    var doc = f.contentDocument;
+    doc.querySelector('[data-k="C"]').click();
+    await sleep(120);
+    doc.getElementById("submit").click();
+    await sleep(250);
+    var okSub = got && got.choice === "C" && got.id === "Q1";
+    log(okSub ? "pass" : "fail",
+        (okSub ? "PASS" : "FAIL") + " ⑥ 组件向父页发 cf:quiz_submit，payload=" + JSON.stringify(got));
+
+    /* ---- 用例 6：父页回执后组件显示判定结果，且选项禁用 ---- */
+    var tip = tipOf(f);
+    var allDisabled = Array.prototype.every.call(doc.querySelectorAll(".opt"), function (b) { return b.disabled; });
+    var okTip = tip.indexOf("回答错误") >= 0 && tip.indexOf("A") >= 0 && allDisabled;
+    log(okTip ? "pass" : "fail",
+        (okTip ? "PASS" : "FAIL") + " ⑦ 回执后显示「" + tip + "」，四选项已禁用=" + allDisabled);
+
+    /* ---- 用例 7：375px 下无横向滚动 ---- */
+    f.style.width = "375px";
+    await sleep(250);
+    var noHScroll = doc.documentElement.scrollWidth <= doc.documentElement.clientWidth + 1;
+    var btnH = doc.querySelector(".opt").getBoundingClientRect().height;
+    var okMobile = noHScroll && btnH >= 40;
+    log(okMobile ? "pass" : "fail",
+        (okMobile ? "PASS" : "FAIL") + " ⑧ 375px 无横向滚动=" + noHScroll + "，选项触控高度=" + Math.round(btnH) + "px(≥40)");
+
+    var passCount = out.filter(function (l) { return l.indexOf(">PASS") > -1; }).length;
+    var failCount = out.filter(function (l) { return l.indexOf(">FAIL") > -1; }).length;
+    log("info", "");
+    log(failCount === 0 ? "pass" : "fail",
+        "通过 " + passCount + " 项 / 失败 " + failCount + " 项" + (failCount === 0 ? " / 全部通过 ✓" : ""));
+    flush();
+    document.title = failCount === 0 ? "SELFTEST-ALL-PASS" : "SELFTEST-HAS-FAIL";
+
+    // 回传纯文本结果，落到 embed/selftest-result.txt（供无头模式取证）
+    var plain = "== 教材嵌入协议自测（" + new Date().toISOString() + "）==\n"
+      + out.map(function (l) { return l.replace(/<[^>]+>/g, ""); }).join("\n")
+      + "\nUA: " + navigator.userAgent;
+    try { await fetch("/__log", { method: "POST", body: plain }); } catch (e) { /* 静态托管下无此通道，忽略 */ }
+  }
+
+  run().catch(function (e) {
+    log("fail", "FAIL 自测异常：" + (e && e.message));
+    flush();
+    document.title = "SELFTEST-ERROR";
+  });
+})();
+</script>
+</body>
+</html>
