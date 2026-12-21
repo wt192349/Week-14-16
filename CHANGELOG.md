@@ -3,6 +3,22 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号沿用课程项目的阶段划分。
 每条记录四项：改动文件 / 改动原因 / 验证命令 / 验证结果。Date 为实际改动日期。
 
+## [0.11.0] - 2026-12-21 —— 一键启动脚本（降低现场演示门槛）
+
+### Added
+- `05-实施成果/start-all.ps1`：在一条脚本里检查 Node → 按端口探测 → 后台起 `live/server.js`（8787）与 `embed/dev-server.js`（8788）→ 轮询端口可连（最多 10 s）→ 打开教师端 / 学生端 / 教材章节页；`-Stop` 按端口结束这两个服务，`-NoBrowser` 只起服务
+  - 改动原因：现场演示要开口令、切目录、记两个端口，用户多次反馈「只看到一串串代码、不知道怎么运行」；把运行收敛成双击
+  - 验证命令：`powershell -File 05-实施成果/start-all.ps1 -Stop` 后 `... -NoBrowser`，再 `Invoke-WebRequest` 探活
+  - 验证结果：冷启动 `[OK] 已启动 8787` / `[OK] 已启动 8788`，`/api/state?role=teacher` 与 `/selftest.html` 均 200；`-Stop` 正确结束 pid 并按端口退出（不误杀其他 node 程序）
+- `05-实施成果/一键启动.cmd`、`一键停止.cmd`：双击外壳（`chcp 65001` + 调 `start-all.ps1` + `pause` 保留输出）
+- `07-部署交付.md` §7.4.0：一键启动表、三种调用方式、脚本行为（未装 Node 提示退出 / 端口占用跳过 / 等端口再开页面 / 日志落盘）
+- `05-实施成果/README.md` §一之二与目录树：新增上面三个文件的行与用法
+
+### Fixed
+- `start-all.ps1` 以 UTF-8 BOM 落盘：无 BOM 时 Windows PowerShell 5.1 按 ANSI 读取，中文与 `✓/×` 变乱码并破坏引号导致 ParserError；同时把状态标记换成纯 ASCII `[OK]/[--]`
+- 停止逻辑改为按端口取 `OwningProcess`：原按命令行匹配 `server.js` 会连带命中 `dev-server.js`，也可能误杀其他项目的同名进程
+
+---
 ## [0.10.0] - 2026-12-21 —— 教材嵌入实施（方向 4）
 
 ### Added
