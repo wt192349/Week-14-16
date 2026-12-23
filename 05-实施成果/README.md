@@ -230,7 +230,7 @@ v1 谁都能用别人学号签到、关掉页面就当没来过、学生把地�
 | 冒用他人学号 | 教师先导名单（学号,姓名,专业），学生加入必须**双匹配**；首次加入签发 16 位会话票据存本机，换设备无票即拒（`device_conflict`），教师可单行「重置」 | `POST /api/roster`、`/api/join`、`/api/unlock` |
 | 只签到不参与 | 教师「抽一个人」→ 只有被点者出现「我在」，30 秒时限，应答须**本机票据**（代答、伪造、超时全部拒绝并记风险）；一轮内不重复抽人 | `POST /api/draw`、`/api/rollcall/ack`、`/api/rollcall/close` |
 | 中途退出无记录 | 每 10 秒心跳；关页面时 `sendBeacon` 立即上报；30 秒无心跳判超时；重进累加时长并在 `rejoin_count` 计数 | `POST /api/hb`、`/api/leave` |
-| 学生进教师端 | 6 位口令换 32 位令牌（`sessionStorage`）；13 个教师写接口统一校验；无令牌的 `?role=teacher` 降级为学生视图并记 `authFails`；`/data/*` 下载同样要令牌 | `POST /api/teacher/login` |
+| 学生进教师端 | 教师口令换 32 位令牌（`sessionStorage`）；13 个教师写接口统一校验；无令牌的 `?role=teacher` 降级为学生视图并记 `authFails`；`/data/*` 下载同样要令牌 | `POST /api/teacher/login` |
 
 学生视图只拿得到自己的学号、自己的作答、匿名柱状统计与弹幕，拿不到名单、全班答卷、正确答案、风险日志。考勤导出从 5 列扩到 14 列（新增 `first_join_at,last_seen_at,left_at,left_reason,dwell_seconds,rejoin_count,device_count,rollcall_hit,rollcall_miss`），并多落一个 `audit.json`（风险、越权、点名历史）。
 

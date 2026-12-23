@@ -131,7 +131,7 @@ foreach ($c in $candidates) {
 
 if (-not $token) {
   Say "[--] 自动读到的口令都登不进去（8787 服务可能不是这个目录起的）。"
-  $c = Read-Host "请手动输入 6 位教师口令"
+  $c = Read-Host "请手动输入教师口令"
   $token = Try-Login $c
   if ($token) { $used = $c } else {
     Say "[!!] 口令不对。可用 -Code 参数，或改 05-实施成果\live\teacher-code.txt 后再试。"
