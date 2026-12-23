@@ -3,6 +3,16 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号沿用课程项目的阶段划分。
 每条记录四项：改动文件 / 改动原因 / 验证命令 / 验证结果。Date 为实际改动日期。
 
+## [0.14.1] - 2026-12-23 —— 修复一键入口 .cmd 被切碎导致起不来
+
+### Fixed
+- 四个 `.cmd`（`99-一键入口\一键入口.cmd`、`05-实施成果\一键启动.cmd`、`一键停止.cmd`、`live\启动课堂.cmd`）原本是 LF 换行 + UTF-8 无 BOM，cmd.exe 按 GBK 解析时把中文/行尾切碎，报 `'01' is not recognized`、`'assFlow' is not recognized`，启动命令可能被吃掉。现统一改为**纯 ASCII + CRLF**：`.cmd` 不放任何中文，中文提示只留在 `.ps1` 里
+- `99-一键入口\entry.ps1`：UTF-8 BOM + CRLF；`live` 目录找不到时向上逐级找 5 级；node 未在 PATH 时探测常见安装目录；启动后台 node 时把 stdout/stderr 重定向到 `live/run.out.log` / `run.err.log`；修掉 8767 笔误（应为 8787）
+- 文档：`99-一键入口\README.md` 补"必须在本机资源管理器双击、GitHub 网页预览不能执行"与脚本格式约定；`07-部署交付.md` 新增 §7.4.0a 排障
+
+### 验证
+- 冷启动 `一键入口.cmd`：8787 正常起、登录换令牌成功、生成三个 `.url` / `口令.txt`，无 `not recognized` 报错
+- 回归：test-v2 48/48、test-chapter 29/29、test-material 22/22
 ## [0.14.0] - 2026-12-21 —— 课堂资料下发（上传文件 / 外部链接）
 
 教材下发之后补齐另一半：老师课上要发的 PPT、讲义、示例图片、网盘链接，不必再改配置。

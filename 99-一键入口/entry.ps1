@@ -4,9 +4,22 @@
 )
 
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot          # 仓库根 / 桌面 05-实施成果 的上一级
-$live = Join-Path $root "05-实施成果\live"
 $here = $PSScriptRoot
+
+# 定位 live 目录：先按「仓库根/05-实施成果/live」，找不到就向上逐级找
+$root = Split-Path -Parent $here
+$live = Join-Path $root "05-实施成果\live"
+if (-not (Test-Path -LiteralPath (Join-Path $live "server.js"))) {
+  $probe = $here
+  for ($i = 0; $i -lt 5; $i++) {
+    $cand = Join-Path $probe "05-实施成果\live"
+    if (Test-Path -LiteralPath (Join-Path $cand "server.js")) { $live = $cand; break }
+    $parent = Split-Path -Parent $probe
+    if (-not $parent) { break }
+    $probe = $parent
+  }
+}
+
 $port = 8787
 $base = "http://127.0.0.1:$port"
 
@@ -39,7 +52,6 @@ function Test-Port($p) {
 
 if (-not (Test-Port $port)) {
   Say "[--] 8787 没在跑，先起服务（不自动开浏览器）…"
-  # 这里直接起 node，不调 start-all.ps1：那条脚本的输出一旦接管道就会挂住
   $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
   $node = if ($nodeCmd) { $nodeCmd.Source } else { "" }
   if (-not $node) {
@@ -51,17 +63,21 @@ if (-not (Test-Port $port)) {
     }
   }
   if (-not $node) {
-    Say "[!!] 没找到 Node.js。先装 LTS 版，或直接双击 05-实施成果\一键启动.cmd 确认能跑。"
+    Say "[!!] 没找到 Node.js。先装 LTS 版，或直接双击 05-实施成果\live\启动课堂.cmd 确认能跑。"
     Read-Host "按回车退出" | Out-Null
     exit 1
   }
   $serverJs = Join-Path $live "server.js"
   if (-not (Test-Path -LiteralPath $serverJs)) {
-    Say "[!!] 找不到 05-实施成果\live\server.js"
+    Say "[!!] 找不到 05-实施成果\live\server.js（已按脚本所在目录向上找过 5 级）"
+    Say "[--] 脚本目录：$here"
     Read-Host "按回车退出" | Out-Null
     exit 1
   }
-  Start-Process -FilePath $node -ArgumentList "server.js" -WorkingDirectory $live -WindowStyle Hidden | Out-Null
+  $outLog = Join-Path $live "run.out.log"
+  $errLog = Join-Path $live "run.err.log"
+  Start-Process -FilePath $node -ArgumentList "server.js" -WorkingDirectory $live -WindowStyle Hidden `
+    -RedirectStandardOutput $outLog -RedirectStandardError $errLog | Out-Null
   for ($i = 0; $i -lt 20; $i++) {
     Start-Sleep -Milliseconds 500
     if (Test-Port $port) { break }
@@ -101,7 +117,7 @@ foreach ($c in $candidates) {
 }
 
 if (-not $token) {
-  Say "[--] 自动读到的口令都登不进去（8767 服务可能不是这个目录起的）。"
+  Say "[--] 自动读到的口令都登不进去（8787 服务可能不是这个目录起的）。"
   $c = Read-Host "请手动输入 6 位教师口令"
   $token = Try-Login $c
   if ($token) { $used = $c } else {
