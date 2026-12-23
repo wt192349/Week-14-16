@@ -218,7 +218,7 @@ node server.js          # 或双击「启动课堂.cmd」
 | 后台导出 | `/api/export` | 六文件落盘 `live/data/CF-20261221/`：388/202/361/342/144/236 B；学号只留后 4 位、姓名不入库 |
 | 角色隔离 | `/api/state?role=` | 教师端可见正确答案与学号，学生端两者均为 `null` |
 
-边界：状态在内存（进程停即清）、只监听 `127.0.0.1`（手机扫码不可用）、无账号体系。详见 `live/README.md` 第五节，部署与演示脚本见 `07-部署交付.md` §7.4.2。
+边界：状态在内存（进程停即清）；服务监听 `0.0.0.0:8787`，同一 Wi-Fi / 局域网内学生可用启动时打印的局域网地址访问（教师机与学生端须同网段），出局域网需另做内网穿透或云部署；无账号体系。详见 `live/README.md` 第五节、`07-部署交付.md` §7.4.8。
 
 
 ### 8.2 课堂治理 v2（防冒名 / 中途退出 / 点名 / 教师端保护）
@@ -230,7 +230,7 @@ v1 谁都能用别人学号签到、关掉页面就当没来过、学生把地�
 | 冒用他人学号 | 教师先导名单（学号,姓名,专业），学生加入必须**双匹配**；首次加入签发 16 位会话票据存本机，换设备无票即拒（`device_conflict`），教师可单行「重置」 | `POST /api/roster`、`/api/join`、`/api/unlock` |
 | 只签到不参与 | 教师「抽一个人」→ 只有被点者出现「我在」，30 秒时限，应答须**本机票据**（代答、伪造、超时全部拒绝并记风险）；一轮内不重复抽人 | `POST /api/draw`、`/api/rollcall/ack`、`/api/rollcall/close` |
 | 中途退出无记录 | 每 10 秒心跳；关页面时 `sendBeacon` 立即上报；30 秒无心跳判超时；重进累加时长并在 `rejoin_count` 计数 | `POST /api/hb`、`/api/leave` |
-| 学生进教师端 | 6 位口令换 32 位令牌（`sessionStorage`）；11 个教师接口统一校验；无令牌的 `?role=teacher` 降级为学生视图并记 `authFails`；`/data/*` 下载同样要令牌 | `POST /api/teacher/login` |
+| 学生进教师端 | 6 位口令换 32 位令牌（`sessionStorage`）；13 个教师写接口统一校验；无令牌的 `?role=teacher` 降级为学生视图并记 `authFails`；`/data/*` 下载同样要令牌 | `POST /api/teacher/login` |
 
 学生视图只拿得到自己的学号、自己的作答、匿名柱状统计与弹幕，拿不到名单、全班答卷、正确答案、风险日志。考勤导出从 5 列扩到 14 列（新增 `first_join_at,last_seen_at,left_at,left_reason,dwell_seconds,rejoin_count,device_count,rollcall_hit,rollcall_miss`），并多落一个 `audit.json`（风险、越权、点名历史）。
 
