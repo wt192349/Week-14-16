@@ -710,6 +710,8 @@ function publicState(asTeacher, meSid) {
     textbookTitle: TEXTBOOK.title,
     // 课堂资料：两份视图都下发（学生要能点开），格式已收敛，不泄露学号
     materials: state.materials.map((m) => ({ id: m.id, name: m.name, kind: m.kind, url: m.url, size: m.size, at: m.at })),
+    // 学生入口：教师端要把局域网链接 / 二维码分享给同一 Wi-Fi 下的学生
+    lan: { port: PORT, ips: lanIPs() },
   };
 
   if (asTeacher) {

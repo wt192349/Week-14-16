@@ -29,6 +29,18 @@ function Stop-Port([int]$port) {
   }
 }
 
+# 同一局域网的学生要能连进来：放行 8787 入站（非管理员会失败，给提示不中断）
+function Ensure-FirewallRule {
+  $existing = Get-NetFirewallRule -DisplayName "ClassFlow 8787" -ErrorAction SilentlyContinue
+  if ($existing) { return }
+  try {
+    New-NetFirewallRule -DisplayName "ClassFlow 8787" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Any -ErrorAction Stop | Out-Null
+    Write-Host "  [OK] 已添加防火墙入站规则：TCP 8787（同一局域网可访问）"
+  } catch {
+    Write-Host "  [--] 未加防火墙规则（需管理员）：若学生连不上，在防火墙里放行 Node 的 8787 入站，或以管理员身份重跑本脚本"
+  }
+}
+
 # 找 node：优先 PATH；找不到再探常见安装位置
 # （资源管理器可能在 PATH 生效前就启动了，双击场景下 PATH 可能是旧的）
 $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
@@ -65,6 +77,7 @@ if (Test-Port 8787) {
     -RedirectStandardOutput (Join-Path $liveDir "run.out.log") -RedirectStandardError (Join-Path $liveDir "run.err.log")
   Write-Host "  [OK] 已启动 8787（课堂互动原型）"
 }
+Ensure-FirewallRule
 
 if (Test-Port 8788) {
   Write-Host "  [--] 8788 已在运行，跳过（教材嵌入）"

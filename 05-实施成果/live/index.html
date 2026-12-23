@@ -106,6 +106,24 @@
         </div>
       </div>
 
+      <div class="card">
+        <h2>⓪ 学生入口 <small>同一 Wi-Fi / 热点下，学生浏览器打开这个地址（或扫码进入）</small></h2>
+        <div class="row" style="align-items:center">
+          <code id="stuLink" style="flex:1;overflow:auto;white-space:nowrap">—</code>
+          <button id="btnCopyLink">复制链接</button>
+        </div>
+        <div class="row" style="margin-top:10px;align-items:flex-start;gap:16px">
+          <img id="stuQr" alt="学生入口二维码" style="width:150px;height:150px;border:1px solid #eee;border-radius:8px">
+          <div class="muted" style="flex:1;line-height:1.7">
+            · 学生手机 / 笔记本连同一个 Wi-Fi 或热点，打开上面的地址，填学号 + 姓名进入。<br>
+            · 有多个局域网地址时，选与学生同网段的那个；169.254 开头是虚拟网卡，忽略。<br>
+            · 学生打不开：先确认在同一网络；教师机防火墙需放行 8787 入站（一键脚本已尝试添加规则）。<br>
+            · 不在同一网络（校外 / 不同 Wi-Fi）打不开本机地址，需内网穿透或部署到云主机，见 07-部署交付.md §7.4.8。
+          </div>
+        </div>
+        <div class="muted" id="stuIpList" style="margin-top:8px"></div>
+      </div>
+
       <div class="grid2">
         <div class="card">
           <h2>① 导入名单 <small>导入后学生必须「学号+姓名」双匹配才能进</small></h2>
@@ -332,6 +350,24 @@
     $("kDanmaku").textContent = c.danmaku || 0;
     $("kAnswered").textContent = c.answered || 0;
     $("kAuthFail").textContent = c.authFails || 0;
+
+    // 学生入口：局域网链接 + 二维码
+    var lan = state.lan || { port: 8787, ips: [] };
+    var ips = (lan.ips || []).filter(function (x) { return x.indexOf("169.254.") !== 0; });
+    var qr = $("stuQr"), link = $("stuLink"), ipList = $("stuIpList");
+    if (ips.length) {
+      var stuUrl = "http://" + ips[0] + ":" + lan.port + "/?role=student";
+      link.textContent = stuUrl;
+      qr.style.display = "";
+      qr.onerror = function () { qr.style.display = "none"; };
+      qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" + encodeURIComponent(stuUrl);
+      var rest = ips.slice(1).map(function (x) { return "http://" + x + ":" + lan.port + "/?role=student"; });
+      ipList.textContent = rest.length ? "其他地址：" + rest.join("  ") : "";
+    } else {
+      link.textContent = "未探测到局域网 IP";
+      qr.style.display = "none";
+      ipList.textContent = "";
+    }
 
     // 弹幕
     var feed = $("feed");
@@ -569,6 +605,15 @@
 
   /* =================== 教师端交互 =================== */
   if (role === "teacher") {
+    $("btnCopyLink").addEventListener("click", function () {
+      var u = $("stuLink").textContent;
+      if (!u || u.indexOf("http") !== 0) return;
+      var btn = $("btnCopyLink");
+      var done = function () { btn.textContent = "已复制"; setTimeout(function () { btn.textContent = "复制链接"; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(u).then(done).catch(function () { prompt("复制这个链接：", u); });
+      } else { prompt("复制这个链接：", u); }
+    });
     if (authed()) { $("lockCard").classList.add("hide"); $("teacherBody").classList.remove("hide"); connect(); }
     // 倒计时每秒刷新
     setInterval(function () { if (authed() && $("rollcallBox").innerHTML.indexOf("countdown") >= 0) renderTeacher(); }, 1000);

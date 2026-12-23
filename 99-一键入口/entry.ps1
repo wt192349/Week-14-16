@@ -50,6 +50,18 @@ function Test-Port($p) {
   } catch { return $false }
 }
 
+# 同一局域网的学生要能连进来：放行 8787 入站（非管理员会失败，给提示不中断）
+function Ensure-FirewallRule {
+  $existing = Get-NetFirewallRule -DisplayName "ClassFlow 8787" -ErrorAction SilentlyContinue
+  if ($existing) { return }
+  try {
+    New-NetFirewallRule -DisplayName "ClassFlow 8787" -Direction Inbound -Protocol TCP -LocalPort 8787 -Action Allow -Profile Any -ErrorAction Stop | Out-Null
+    Say "  [OK] 已添加防火墙入站规则：TCP 8787（同一局域网可访问）"
+  } catch {
+    Say "  [--] 未加防火墙规则（需管理员）：若学生连不上，在防火墙里放行 Node 的 8787 入站，或以管理员身份重跑"
+  }
+}
+
 if (-not (Test-Port $port)) {
   Say "[--] 8787 没在跑，先起服务（不自动开浏览器）…"
   $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
@@ -91,6 +103,7 @@ if (-not (Test-Port $port)) {
 } else {
   Say "[OK] 8787 已在运行（沿用现有服务）"
 }
+Ensure-FirewallRule
 
 # ---------- 2. 拿口令 ----------
 $candidates = @()
