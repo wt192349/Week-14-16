@@ -1,0 +1,4 @@
+# 批处理 / PowerShell 脚本不做换行归一化：blob 里保留 CRLF 与 BOM，
+# 否则 GitHub ZIP 下载（不走 autocrlf）会落成裸 LF，cmd.exe 按 GBK 解析时把命令切碎。
+*.cmd -text
+*.ps1 -text
