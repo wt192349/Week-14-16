@@ -5,7 +5,7 @@
 
 ## 访问地址（先启动服务，再开下面地址）
 
-- 启动：双击 `99-一键入口/一键入口.cmd`；或命令行 `cd 05-实施成果\live; node server.js`
+- 启动：双击根目录 `一键入口.cmd`（或 `99-一键入口/一键入口.cmd`）；命令行 `cd 05-实施成果\live; node server.js`
 - 教师端：http://localhost:8787/?role=teacher（口令见 `05-实施成果/live/teacher-code.txt`，不入库）
 - 学生端（本机）：http://localhost:8787/?role=student
 - 学生端（同 Wi-Fi 手机）：http://`<本机局域网IP>`:8787/?role=student，IP 以启动时控制台打印为准
