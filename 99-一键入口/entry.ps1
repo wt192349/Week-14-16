@@ -111,6 +111,7 @@ if ($Code) { $candidates += $Code }
 if ($env:TEACHER_CODE) { $candidates += $env:TEACHER_CODE }
 $codeFile = Join-Path $live "teacher-code.txt"
 if (Test-Path -LiteralPath $codeFile) { $candidates += (Get-Content -LiteralPath $codeFile -Raw).Trim() }
+$candidates += "123456"   # 初始口令（与 server.js 回落值一致）
 $candidates = $candidates | Where-Object { $_ } | Select-Object -Unique
 
 function Try-Login($c) {

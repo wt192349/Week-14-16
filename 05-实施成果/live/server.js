@@ -18,7 +18,7 @@
  *  - 监听 0.0.0.0:8787，同网段学生可经启动时打印的局域网地址访问，出局域网需另做穿透或云部署；票据与指纹只能证明「同一浏览器」，不能代替实名认证；
  *  - 口令与票据均为本机演示级，生产应由服务端会话 + 学校统一身份替代。
  *
- * 启动：node server.js      教师口令见 teacher-code.txt（或环境变量 TEACHER_CODE）
+ * 启动：node server.js      初始教师口令 123456（可用 teacher-code.txt 或环境变量 TEACHER_CODE 覆盖）
  *  教师端 http://localhost:8787/?role=teacher
  *  学生端 http://localhost:8787/?role=student
  */
@@ -71,15 +71,16 @@ try {
 
 /* ------------------------------ 教师口令 ------------------------------ */
 
+const FALLBACK_TEACHER_CODE = "123456";   // 初始演示密码；环境变量 / teacher-code.txt 可覆盖
+
 function loadTeacherCode() {
   if (process.env.TEACHER_CODE) return String(process.env.TEACHER_CODE).trim();
   try {
     const s = fs.readFileSync(CODE_FILE, "utf8").trim();
     if (s) return s;
   } catch (e) { /* 首次运行没有文件 */ }
-  const code = String(crypto.randomInt(100000, 999999));
-  try { fs.writeFileSync(CODE_FILE, code + "\n", "utf8"); } catch (e) { /* 只读目录也不致命 */ }
-  return code;
+  try { fs.writeFileSync(CODE_FILE, FALLBACK_TEACHER_CODE + "\n", "utf8"); } catch (e) { /* 只读目录也不致命 */ }
+  return FALLBACK_TEACHER_CODE;
 }
 
 const TEACHER_CODE = loadTeacherCode();
